@@ -24,7 +24,7 @@ Generic kernels built on [Google's GKI sources](https://android.googlesource.com
 - **susfs4ksu** — root hiding (incl. Ptrace Leak Fix, Unicode Fix)
 - **NoMount / Mountify** — mount metamodules
 - **Baseband Guard** — partition protection
-- **Networking** — WireGuard, BBR, IPSet, CIFS
+- **Networking** — WireGuard, AmneziaWG, BBR, IPSet, CIFS
 - **TMPFS** — xattr / POSIX ACLs
 - **BPF** — BTF / eBPF / FUSE-BPF
 - **Performance** — incl. NTSync

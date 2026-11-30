@@ -1,5 +1,5 @@
 name: 'Setup Networking'
-description: 'Set up all networking options (IP Set, TCP CC, Qdisc, BBRv3, CIFS, Wireguard)'
+description: 'Set up all networking options (IP Set, TCP CC, Qdisc, BBRv3, CIFS, Wireguard, AmneziaWG)'
 inputs:
   version:
     description: 'Kernel config version (e.g., android15-6.6)'
@@ -23,6 +23,11 @@ runs:
   steps:
     - name: Setup Networking Configs
       uses: ./.github/actions/networking-config
+
+    - name: Setup AmneziaWG
+      uses: ./.github/actions/amneziawg
+      with:
+        version: ${{ inputs.version }}
 
     # BBRv3 is not shipped on this branch - it lives on feat/bbrv3, where the
     # ports are measured zero-drift. The action's patch steps are commented out
