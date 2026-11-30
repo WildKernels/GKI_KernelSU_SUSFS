@@ -80,6 +80,27 @@ extra = (
 open(path, "w").write(text.replace(anchor, anchor + extra, 1))
 PY
 
+# timer_delete()/timer_delete_sync(). compat.h decides by version number that
+# 6.1.91+ has them, but the Android 6.1 trees do not (6.1.138 still has only
+# del_timer/del_timer_sync), so device.c and timers.c fail on an implicit
+# declaration. Test the tree instead, and map them only where they are missing.
+# Appended after compat.h's own shims: timer_delete_sync is a macro there
+# (#ifndef skips it), timer_delete an inline (the macro then only shadows it).
+if ! grep -qE '\btimer_delete_sync\(' "$K/include/linux/timer.h"; then
+  cat >> "$DST/compat/compat.h" <<'EOF'
+
+/* amneziawg_intree.sh: this tree has no timer_delete{,_sync}(). */
+#include <linux/timer.h>
+#ifndef timer_delete_sync
+#define timer_delete_sync(timer) del_timer_sync(timer)
+#endif
+#ifndef timer_delete
+#define timer_delete(timer) del_timer(timer)
+#endif
+EOF
+  echo "tree has no timer_delete{,_sync}() - mapped onto del_timer{,_sync}()"
+fi
+
 # Hook into net/. Anchors are the same ones WireGuard's jury-rig used.
 grep -q '^obj-\$(CONFIG_NETFILTER)' "$K/net/Makefile" || { echo "ERROR: no NETFILTER line in net/Makefile" >&2; exit 1; }
 grep -q '^if INET$' "$K/net/Kconfig" || { echo "ERROR: no 'if INET' in net/Kconfig" >&2; exit 1; }
