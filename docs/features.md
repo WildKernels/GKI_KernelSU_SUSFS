@@ -63,6 +63,7 @@ Kernel-based su and root access management for Android.
 | --------- | ------------- | -------- |
 | TCP Congestion Control | BBRv1, BBRv3, CUBIC, BIC, Westwood, HTCP | `CONFIG_TCP_CONG_BBR` / `CONFIG_TCP_CONG_CUBIC` etc |
 | WireGuard | Built-in VPN support | `CONFIG_WIREGUARD` |
+| AmneziaWG | WireGuard fork with DPI-resistant obfuscation (junk packets, custom headers), built in beside WireGuard. android14-6.1 only for now | [amnezia-vpn/amneziawg-linux-kernel-module](https://github.com/amnezia-vpn/amneziawg-linux-kernel-module) / `CONFIG_AMNEZIAWG` |
 | IP Set / IPv6 NAT | Advanced firewall capabilities | `CONFIG_IP_SET` / `CONFIG_IP6_NF_NAT` |
 | Conntrack / connmark | Connection marking for packet classification | `CONFIG_NF_CONNTRACK` / `CONFIG_NET_ACT_CONNMARK` |
 | CIFS | SMB/CIFS network filesystem | `CONFIG_CIFS` |

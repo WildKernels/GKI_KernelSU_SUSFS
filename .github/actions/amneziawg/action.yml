@@ -1,0 +1,68 @@
+name: 'AmneziaWG'
+description: 'Build AmneziaWG (DPI-resistant WireGuard fork) into the kernel next to WireGuard'
+inputs:
+  version:
+    description: 'Kernel config version (e.g., android14-6.1)'
+    required: true
+  commit:
+    description: 'amneziawg-linux-kernel-module commit to build'
+    required: false
+    # Tag v3.1.20261113-02. Pinned rather than tracking master: the integration
+    # script rewrites upstream's Kbuild and Kconfig and fails loudly when they
+    # change shape, so a bump is a deliberate, tested step.
+    default: '63ed35de3d3f135b17e8eae0b84949e7700303be'
+
+runs:
+  using: composite
+  steps:
+    # Families where the in-tree build has been compiled and linked with
+    # CONFIG_WIREGUARD=y alongside. Others skip with a notice instead of risking
+    # a red leg; add a family here once it has been built.
+    - name: Check the kernel family
+      id: gate
+      shell: bash
+      run: |
+        case "${{ inputs.version }}" in
+          android14-6.1)
+            echo "enabled=true" >> "$GITHUB_OUTPUT" ;;
+          *)
+            echo "::notice title=AmneziaWG::not built for ${{ inputs.version }} yet - only android14-6.1 is verified"
+            echo "enabled=false" >> "$GITHUB_OUTPUT" ;;
+        esac
+
+    - name: Clone amneziawg-linux-kernel-module
+      if: steps.gate.outputs.enabled == 'true'
+      uses: ./.github/actions/retry
+      with:
+        command: |
+          git clone --filter=blob:none --no-checkout https://github.com/amnezia-vpn/amneziawg-linux-kernel-module.git amneziawg
+        attempts: 5
+        delay: 5
+        workdir: ${{ github.workspace }}
+        cleanup: rm -rf amneziawg
+
+    - name: Check out the pinned commit
+      if: steps.gate.outputs.enabled == 'true'
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: |
+        set -euo pipefail
+        git -C amneziawg checkout --detach "${{ inputs.commit }}"
+        [ "$(git -C amneziawg rev-parse HEAD)" = "${{ inputs.commit }}" ] || { echo "AmneziaWG pin mismatch" >&2; exit 1; }
+
+    - name: Wire AmneziaWG into the tree
+      if: steps.gate.outputs.enabled == 'true'
+      shell: bash
+      working-directory: ${{ github.workspace }}/kernel/common
+      run: |
+        bash "${{ github.workspace }}/.github/scripts/amneziawg_intree.sh" \
+          "${{ github.workspace }}/amneziawg" "$PWD"
+
+    - name: Enable AmneziaWG
+      if: steps.gate.outputs.enabled == 'true'
+      shell: bash
+      working-directory: ${{ github.workspace }}/kernel/common
+      run: |
+        python3 "${{ github.workspace }}/.github/scripts/append_fragment.py" \
+          "${{ github.action_path }}/amneziawg.fragment" \
+          --dest wild_defconfig.fragment --label amneziawg
