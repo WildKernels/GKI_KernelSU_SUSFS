@@ -241,8 +241,16 @@ runs:
         # gate does (6.13+). On 6.12 disable_delayed_work is already listed and
         # scm_recv / ida_find_first_range are not exported at all, so listing them
         # there would fail kmi_symbol_list_strict_mode.
+        #
+        # bt_sock_alloc is exported by bluetooth.ko itself (net/bluetooth/
+        # af_bluetooth.c:174) and is flagged like any other export, so rfcomm and
+        # hidp - the BT serial (SPP) and HID profile modules - are refused it:
+        #   rfcomm: Cannot use protected symbol bt_sock_alloc (err -13)
+        #   hidp:   Cannot use protected symbol bt_sock_alloc (err -13)
+        # One name covers both. It is already kept in __ksymtab because those two
+        # modules import it, so this costs no bytes - it only clears the flag.
         if [ "${{ inputs.version }}" = "android17-6.18" ]; then
-          SYMBOLS="$SYMBOLS disable_delayed_work __skb_tstamp_tx scm_recv ida_find_first_range"
+          SYMBOLS="$SYMBOLS disable_delayed_work __skb_tstamp_tx scm_recv ida_find_first_range bt_sock_alloc"
         fi
 
         if [ ! -f "$LIST" ]; then
