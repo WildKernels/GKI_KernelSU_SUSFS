@@ -77,6 +77,11 @@ on:
         required: false
         type: boolean
         default: false
+      keep_protected_list:
+        description: "Keep the GKI protected exports/modules lists and modpost protection (stock gate behaviour)"
+        required: false
+        type: boolean
+        default: false
       allow_version_mismatch:
         required: false
         type: boolean
@@ -426,6 +431,7 @@ jobs:
           keep_kmi: ${{ inputs.keep_kmi }}
 
       - name: Remove Protected Exports
+        if: ${{ !inputs.keep_protected_list }}
         uses: ./.github/actions/remove-protected-exports
 
       - name: Trust Stock ROM Module Signing Key
