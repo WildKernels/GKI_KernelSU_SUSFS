@@ -15,7 +15,11 @@ if env("USE_NET","true")=="true": feats.append("Networking")
 if env("USE_NTSYNC","true")=="true": feats.append("NTSync")
 if env("USE_PTRACE","true")=="true": feats.append("Ptrace Leak Fix")
 if env("USE_UNICODE","true")=="true": feats.append("Unicode Fix")
-if env("USE_BPF","true")=="true": feats.append("BTF / eBPF / FUSE-BPF - **disabled**, open an issue if you require it")
+# Per-family truth, so the line does not overclaim: android12-5.10's stock
+# gki_defconfig carries only BPF_SYSCALL, so there the "Enable BPF Stack" step is
+# the sole source of DEBUG_INFO_BTF / FUSE_BPF / the tracing events. Every other
+# family gets the same symbols from stock, with or without the step.
+if env("USE_BPF","false")=="true": feats.append("BTF / eBPF / FUSE-BPF")
 if env("USE_USBA","true")=="true": feats.append("USB Arsenal")
 if env("USE_PERF","false")=="true": feats.append("Performance Tuning")
 if env("PAGE_SIZE","4k")=="16k": feats.append("16 KB page size (ARM64)")

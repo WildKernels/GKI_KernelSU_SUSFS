@@ -114,6 +114,10 @@ on:
         description: "Performance"
         type: boolean
         default: false
+      use_bpf:
+        description: "BPF Stack (BTF + eBPF + FUSE-BPF). Stock =y on 5.15+; on android12-5.10 this step is the only thing that enables BTF"
+        type: boolean
+        default: true
       use_misc:
         description: 'Misc baseline: OVERLAY_FS, TMPFS_XATTR/POSIX_ACL, KALLSYMS_ALL'
         type: boolean
@@ -548,7 +552,7 @@ jobs:
           if [ "${{ github.event_name }}" = "schedule" ]; then
             F_SUSFS=true;  F_NOMOUNT=true; F_BBG=true;  F_NET=true
             F_DS=true;     F_USBA=true;    F_NTSYNC=true; F_PTRACE=true; F_UNICODE=true
-            F_PERF=false; F_MISC=true
+            F_PERF=false; F_MISC=true; F_BPF=true
           else
             F_SUSFS="${{ inputs.use_susfs }}";   F_NOMOUNT="${{ inputs.use_nomount }}"
             F_BBG="${{ inputs.use_bbg }}";        F_NET="${{ inputs.use_net }}"
@@ -556,6 +560,7 @@ jobs:
             F_NTSYNC="${{ inputs.use_ntsync }}"
             F_PTRACE="${{ inputs.use_ptrace }}";  F_UNICODE="${{ inputs.use_unicode }}"
             F_PERF="${{ inputs.use_perf }}"; F_MISC="${{ inputs.use_misc }}"
+            F_BPF="${{ inputs.use_bpf }}"
           fi
 
           FEATURES=""
@@ -570,6 +575,7 @@ jobs:
           [ "$F_UNICODE" = "true" ] && FEATURES="${FEATURES}Unicode+"
           [ "$F_PERF" = "true" ] && FEATURES="${FEATURES}Perf+"
           [ "$F_MISC" = "true" ] && FEATURES="${FEATURES}Misc+"
+          [ "$F_BPF" = "true" ] && FEATURES="${FEATURES}BPF+"
           echo "feature_set=${FEATURES%+}" >> "$GITHUB_OUTPUT"
 
       - name: Clone shared source repos once
@@ -1887,9 +1893,12 @@ jobs:
           USE_NTSYNC: ${{ inputs.use_ntsync || (github.event_name == 'schedule' && true) || false }}
           USE_PTRACE: ${{ inputs.use_ptrace || (github.event_name == 'schedule' && true) || false }}
           USE_UNICODE: ${{ inputs.use_unicode || (github.event_name == 'schedule' && true) || false }}
-          # BPF stack is disabled in the build (see build.yml); the notes still
-          # list it so users know it is off and where to ask.
-          USE_BPF: 'true'
+          # The BPF stack is a real build step again (see build.yml), so drive the
+          # feature line from the feature set the build actually ran with. Hard
+          # coding this to 'true' is what made r23's notes claim "disabled" on
+          # every family while doing the opposite of what users need to know:
+          # 5.15+ has BTF/eBPF/FUSE-BPF from stock gki_defconfig either way.
+          USE_BPF: ${{ contains(needs.resolve-sources.outputs.feature_set, 'BPF') }}
           USE_PERF: ${{ inputs.use_perf || false }}
           USE_USBA: ${{ contains(needs.resolve-sources.outputs.feature_set, 'USBA') }}
           USBA_COMMIT: ${{ needs.resolve-sources.outputs.usba_commit }}
