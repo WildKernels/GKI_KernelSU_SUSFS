@@ -58,6 +58,11 @@ on:
         required: false
         type: boolean
         default: false
+      trust_stock_key:
+        description: "Embed the device ROM module-signing certificate so its stock modules verify at load"
+        required: false
+        type: boolean
+        default: false
       commit_mode:
         description: "latest = branch tips, verified = audited pins"
         required: false
@@ -725,6 +730,7 @@ jobs:
       brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       relax_kmi: ${{ inputs.relax_kmi || false }}
+      trust_stock_key: ${{ inputs.trust_stock_key || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
@@ -756,6 +762,7 @@ jobs:
       brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       relax_kmi: ${{ inputs.relax_kmi || false }}
+      trust_stock_key: ${{ inputs.trust_stock_key || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
@@ -787,6 +794,7 @@ jobs:
       brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       relax_kmi: ${{ inputs.relax_kmi || false }}
+      trust_stock_key: ${{ inputs.trust_stock_key || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
@@ -818,6 +826,7 @@ jobs:
       brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       relax_kmi: ${{ inputs.relax_kmi || false }}
+      trust_stock_key: ${{ inputs.trust_stock_key || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
@@ -849,6 +858,7 @@ jobs:
       brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       relax_kmi: ${{ inputs.relax_kmi || false }}
+      trust_stock_key: ${{ inputs.trust_stock_key || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
@@ -880,6 +890,7 @@ jobs:
       brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       relax_kmi: ${{ inputs.relax_kmi || false }}
+      trust_stock_key: ${{ inputs.trust_stock_key || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
@@ -911,6 +922,7 @@ jobs:
       brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       relax_kmi: ${{ inputs.relax_kmi || false }}
+      trust_stock_key: ${{ inputs.trust_stock_key || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
@@ -947,6 +959,7 @@ jobs:
       brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       relax_kmi: ${{ inputs.relax_kmi || false }}
+      trust_stock_key: ${{ inputs.trust_stock_key || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
