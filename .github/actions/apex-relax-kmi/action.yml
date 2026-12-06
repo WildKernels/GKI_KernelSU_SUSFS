@@ -1,8 +1,9 @@
 name: 'Relax GKI KMI Enforcement'
 description: >
   Opt-in. Reproduces plain-make semantics inside kleaf: no symbol trimming down
-  to the KMI list, no protected-module set, and (6.1/6.6) the
-  CONFIG_APEX_RELAX_GKI_MODULE_KMI import-gate switch.
+  to the KMI list, no protected-module set, and the
+  CONFIG_APEX_RELAX_GKI_MODULE_KMI import-gate switch (6.1/6.6 in
+  kernel/module/gki_module.c, 6.12/6.18 in kernel/module/main.c).
 
   Needed for devices whose vendor modules are built for an older sublevel than
   the kernel being flashed - the KMI unprotected list is regenerated every

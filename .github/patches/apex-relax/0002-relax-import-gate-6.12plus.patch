@@ -1,0 +1,49 @@
+# Relax the 6.12/6.18 import gate: allow unverified modules to import a
+# symbol the exporting module flagged protected.
+#
+# Method and wording follow APEX-Foundry by ilertnost:
+#   https://github.com/ilertnost/android_kernel_qcom_sm8750
+#   apex-patches/kmi/0002_relax_gki_module_kmi.patch
+# That patch does the same thing for the 6.1/6.6 gate in gki_module.c
+# (our 0001-relax-gki-module-kmi.patch); 6.12/6.18 dropped that file and
+# moved the check into main.c, so the equivalent needs this hunk.
+
+--- a/kernel/module/Kconfig
++++ b/kernel/module/Kconfig
+@@ -320,6 +320,25 @@
+ 	def_bool y
+ 	depends on MODULE_SIG_PROTECT_LIST != ""
+ 
++config APEX_RELAX_GKI_MODULE_KMI
++	bool "Relax GKI symbol protection for unsigned modules"
++	depends on MODULE_SIG
++	help
++	  Let a module that is not signed with the GKI key import any exported
++	  symbol, not only the ones the exporting module left unprotected.
++
++	  With this off such a module is refused with -EACCES, which modprobe
++	  reports as "Permission denied"; the kernel prints "Cannot use
++	  protected symbol <name>". With it on the access check is skipped.
++
++	  Only the access check is relaxed. is_protected_export() is untouched,
++	  so an unsigned module still may not re-export a symbol belonging to a
++	  protected GKI module, and CONFIG_MODVERSIONS still rejects CRC
++	  mismatches.
++
++	  Modelled on the APEX-Foundry patch of the same name, which relaxes the
++	  equivalent gate in kernel/module/gki_module.c on 6.1/6.6.
++
+ choice
+ 	prompt "Hash algorithm to sign modules"
+ 	depends on MODULE_SIG || IMA_APPRAISE_MODSIG
+--- a/kernel/module/main.c
++++ b/kernel/module/main.c
+@@ -1273,7 +1273,7 @@
+ 		goto getname;
+ 	}
+ 
+-#ifdef CONFIG_MODULE_SIG
++#if defined(CONFIG_MODULE_SIG) && !defined(CONFIG_APEX_RELAX_GKI_MODULE_KMI)
+ 	if (fsa.is_protected && !mod->sig_ok) {
+ 		pr_warn("%s: Cannot use protected symbol %s\n",
+ 			mod->name, name);

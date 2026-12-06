@@ -29,7 +29,11 @@ change behaviour for a kernel that already works:
   gki_module.c   CONFIG_APEX_RELAX_GKI_MODULE_KMI, belt and braces for the case
                  where something repopulates the whitelist (6.1 and 6.6 only -
                  the file does not exist in 5.10/5.15, where this code lives in
-                 kernel/module.c, nor in 6.12/6.18, which dropped it)
+                 kernel/module.c)
+  main.c         the same switch at the 6.12/6.18 site: those trees dropped
+                 gki_module.c and moved the decision into the module loader,
+                 where it reads a per-symbol flag baked into the exporting .ko
+                 by modpost - so no build config can empty it
 
 Not touched: MODVERSIONS CRC verification. A module built against genuinely
 incompatible types still fails with "disagrees about version of symbol". This
@@ -44,7 +48,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-PATCH = Path(__file__).resolve().parent.parent / "patches/apex-relax/0001-relax-gki-module-kmi.patch"
+_PATCHES = Path(__file__).resolve().parent.parent / "patches/apex-relax"
+# 6.1/6.6: the gate is gki_module.c. 6.12/6.18: that file is gone and the same
+# decision moved into kernel/module/main.c, so it needs its own hunk.
+PATCH_LEGACY = _PATCHES / "0001-relax-gki-module-kmi.patch"
+PATCH_IMPORT_GATE = _PATCHES / "0002-relax-import-gate-6.12plus.patch"
 
 
 def die(msg: str):
@@ -160,31 +168,48 @@ def relax_modules_bzl(root: Path) -> list:
     return notes
 
 
-def apply_relax_patch(root: Path) -> list:
-    if not (root / "kernel/module/gki_module.c").is_file():
-        return ["gki_module.c: absent in this family - import-gate patch skipped "
-                "(the trimmed/whitelist change above is what matters)"]
-    if not PATCH.is_file():
-        die(f"{PATCH}: not found")
+def _apply(root: Path, patch: Path, probe: Path, needle: str) -> str:
+    """Apply one relax patch and prove it landed. Idempotent, loud on drift."""
+    if not patch.is_file():
+        die(f"{patch}: not found")
+    if needle in probe.read_text():
+        return f"{patch.name}: already applied"
 
-    check = subprocess.run(["patch", "-p1", "--dry-run", "--forward", "-f", "-i", str(PATCH)],
+    check = subprocess.run(["patch", "-p1", "--dry-run", "--forward", "-f", "-i", str(patch)],
                            cwd=root, capture_output=True, text=True)
     if check.returncode != 0:
-        if "Reversed (or previously applied)" in check.stdout + check.stderr or \
-           "Skipping patch" in check.stdout + check.stderr:
-            return ["gki_module.c: relax patch already applied"]
-        die("relax patch does not apply:\n" + check.stdout + check.stderr)
+        out = check.stdout + check.stderr
+        if "Reversed (or previously applied)" in out or "Skipping patch" in out:
+            die(f"{patch.name}: patch says already applied, but {probe.name} "
+                f"does not contain {needle!r}")
+        die(f"{patch.name} does not apply - the tree drifted from its context:\n" + out)
 
-    run = subprocess.run(["patch", "-p1", "--forward", "-f", "-i", str(PATCH)],
+    run = subprocess.run(["patch", "-p1", "--forward", "-f", "-i", str(patch)],
                          cwd=root, capture_output=True, text=True)
     if run.returncode != 0:
-        die("relax patch failed to apply:\n" + run.stdout + run.stderr)
+        die(f"{patch.name} failed to apply:\n" + run.stdout + run.stderr)
+    if needle not in probe.read_text():
+        die(f"{patch.name} applied but {probe} has no {needle!r}")
+    return f"{patch.name}: applied"
 
-    conf = root / "arch/arm64/configs/gki_defconfig"
-    if conf.is_file() and "CONFIG_APEX_RELAX_GKI_MODULE_KMI=y" not in conf.read_text():
-        die("relax patch applied but gki_defconfig has no CONFIG_APEX_RELAX_GKI_MODULE_KMI")
 
-    return ["gki_module.c: CONFIG_APEX_RELAX_GKI_MODULE_KMI=y"]
+def apply_relax_patch(root: Path) -> list:
+    gki = root / "kernel/module/gki_module.c"
+    if gki.is_file():
+        note = _apply(root, PATCH_LEGACY, gki, "CONFIG_APEX_RELAX_GKI_MODULE_KMI")
+        conf = root / "arch/arm64/configs/gki_defconfig"
+        if conf.is_file() and "CONFIG_APEX_RELAX_GKI_MODULE_KMI=y" not in conf.read_text():
+            die("relax patch applied but gki_defconfig has no CONFIG_APEX_RELAX_GKI_MODULE_KMI")
+        return [f"gki_module.c: {note}"]
+
+    main = root / "kernel/module/main.c"
+    if main.is_file() and "Cannot use protected symbol" in main.read_text():
+        note = _apply(root, PATCH_IMPORT_GATE, main,
+                      "defined(CONFIG_APEX_RELAX_GKI_MODULE_KMI)")
+        return [f"main.c: {note} - import gate relaxed"]
+
+    return ["no import-gate site in this tree - import-gate patch skipped "
+            "(the trimmed/whitelist change above is what matters)"]
 
 
 def main() -> None:
@@ -210,7 +235,7 @@ def main() -> None:
     # Only now ask the fragment check to assert trim-off: it is a claim about the
     # tree, and a tree that still trims fails kleaf with
     # "CONFIG_TRIM_UNUSED_KSYMS: actual 'y', expected ''".
-    gh = PATCH.parents[2]          # .github
+    gh = _PATCHES.parents[1]       # .github
     frag = gh / "actions/apex-relax-kmi/kmi.fragment"
     if frag.is_file():
         subprocess.run([sys.executable,
