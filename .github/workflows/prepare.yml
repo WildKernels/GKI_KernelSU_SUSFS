@@ -72,7 +72,7 @@ on:
         type: boolean
         default: false
       trust_stock_key:
-        description: "Embed the device ROM module-signing certificate so its stock modules verify at load"
+        description: "6.18 only: embed the Nothing Phone 2a ROM module-signing certificate so its stock modules verify at load"
         required: false
         type: boolean
         default: false

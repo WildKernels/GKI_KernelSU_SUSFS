@@ -73,7 +73,7 @@ on:
         type: boolean
         default: false
       trust_stock_key:
-        description: "Embed the device ROM module-signing certificate so its stock modules verify"
+        description: "6.18 only: embed the Nothing Phone 2a ROM module-signing certificate so its stock modules verify"
         required: false
         type: boolean
         default: false
@@ -431,6 +431,8 @@ jobs:
       - name: Trust Stock ROM Module Signing Key
         if: inputs.trust_stock_key
         uses: ./.github/actions/stock-module-key
+        with:
+          version: ${{ inputs.version }}
 
       - name: Relax KMI Enforcement (opt-in)
         uses: ./.github/actions/apex-relax-kmi

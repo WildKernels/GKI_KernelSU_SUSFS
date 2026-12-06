@@ -19,11 +19,31 @@ inputs:
     description: 'Repo-relative path to the PEM certificate'
     required: false
     default: '.github/certs/nothing-pacman-C5.0-261112-1938-modsign.pem'
+  version:
+    description: 'Kernel family; the certificate is only applied on android17-6.18'
+    required: false
+    default: ''
 
 runs:
   using: "composite"
   steps:
+    - name: Check the certificate belongs to this family
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        # The certificate is the signing key of one Nothing OS build for the
+        # Nothing Phone 2a (Pacman) on 6.18.  There is no equivalent report for
+        # 6.12 or anything below, and those lines keep stock's empty
+        # CONFIG_SYSTEM_TRUSTED_KEYS, so the flag must not touch them.
+        if [ "$VERSION" != "android17-6.18" ]; then
+          echo "::warning::trust_stock_key only applies to android17-6.18; skipping on '${VERSION:-unknown}'"
+          exit 0
+        fi
+
     - name: Install certificate and request it in the fragment
+      if: inputs.version == 'android17-6.18'
       shell: bash
       working-directory: ${{ github.workspace }}
       run: |
