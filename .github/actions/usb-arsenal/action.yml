@@ -57,7 +57,7 @@ runs:
         case "${{ inputs.kernel_version }}" in
           5.10) PATCH_DIR=5.10 ;;
           5.15) PATCH_DIR=5.15 ;;
-          6.1)  PATCH_DIR=5.15 ;;
+          6.1)  PATCH_DIR=6.1 ;;
           6.6)  PATCH_DIR=6.6 ;;
           6.12) PATCH_DIR=6.12 ;;
           6.18) PATCH_DIR=6.12 ;;
