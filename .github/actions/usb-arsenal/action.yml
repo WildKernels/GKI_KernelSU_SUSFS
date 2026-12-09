@@ -49,9 +49,9 @@ runs:
       run: |
         set -euo pipefail
 
-        # Upstream ships kernel-patches/{4.9,4.10,4.14,4.19,5.10,5.15,6.6,6.12}.
-        # There is no 6.1 directory: the 5.15 set is the one that applies to 6.1
-        # (owner decision), and 6.18 takes the 6.12 set for the same reason.
+        # Upstream ships kernel-patches/{4.9,4.10,4.14,4.19,5.10,5.15,6.1,6.6,6.12}.
+        # 6.1 directory now exists. change patch dir to 6.1 for kernel 6.1
+        # 6.18 takes the 6.12 patch set due to there being no 6.18 directory
         # Variant subdirectories (e.g. 5.15/sm8550) are rebases for a different
         # mass-storage tree - we take the top level only, as upstream instructs.
         case "${{ inputs.kernel_version }}" in
