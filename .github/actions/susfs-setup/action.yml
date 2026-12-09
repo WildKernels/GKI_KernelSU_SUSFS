@@ -81,24 +81,26 @@ runs:
         # Pershoot's KernelSU-Next (dev-susfs fork) SUSFS fixes. Other flavors use
         # the simonpunk checkout as-is.
         #
-        # Two specific commits, in order (verified clean by rehearsal):
-        #   6387756 fs/susfs: Allow core to be built with no features
-        #   161c058 fs/susfs: Implement SuSFS and Toolkit coexistence
-        #     -> cherry-picked for ALL families: they touch only
-        #        kernel_patches/fs/susfs.c and apply cleanly on 6.1, 6.6
-        #        and 6.12 (tested per-branch).
-        #   (35b2a01, the SELinux time side-channel 50_add rewrite, was
-        #        REMOVED per owner decision - it conflicted on every branch
-        #        and its file-overwrite workaround is no longer wanted.)
-        # Fail-loud: a failed pick must kill the job, never march on with a
-        # half-merged tree.
-        # The local 6.18 tree is not a git checkout and its fs/susfs.c already
-        # carries these two fixes (branched from the 6.12 tip, which is later
-        # than both), so the picks only run for real clones.
+        # dynamic cherry picking based on commit comparison
+        # pershoot upstreams to simons android14-6.1 branch then adds his own commits on -dev
+        # any kernel version that is NOT android14-6.1 only gets the fs/susfs commits
+        # pershoots commits to anything outside fs/susfs is kernel version specific. If you want to apply it to all kernel versions then you need to do it yourself.
         if [ "${{ inputs.root_flavor }}" = "next" ] && [ "${{ inputs.version }}" != "android17-6.18" ]; then
-          git fetch https://gitlab.com/pershoot/susfs4ksu.git \
-            6387756d64b3ab9ececefc4523627a9ee05a7519 \
-            161c058fed5544a6573d87124f346dadd5c4962d
-          git cherry-pick 6387756d64b3ab9ececefc4523627a9ee05a7519
-          git cherry-pick 161c058fed5544a6573d87124f346dadd5c4962d
+         # 1. Fetch simonpunk's 6.1 branch as the reference baseline
+         git fetch --depth 30 https://gitlab.com/simonpunk/susfs4ksu gki-android14-6.1
+         SIMONPUNK_61=$(git rev-parse FETCH_HEAD)
+         
+         # 2. Fetch pershoot's 6.1-dev fork
+         git fetch --depth 30 https://gitlab.com/pershoot/susfs4ksu gki-android14-6.1-dev
+         PERSHOOT_61=$(git rev-parse FETCH_HEAD)
+          
+         # 3. Extract only pershoot's custom commits and apply them to the checked-out branch
+         if [[ "${{ inputs.version }}" == "android14-6.1" ]]; then
+          COMMITS=$(git rev-list --reverse "$SIMONPUNK_61..$PERSHOOT_61")
+         else
+          COMMITS=$(git rev-list --reverse --grep="fs/susfs" "$SIMONPUNK_61..$PERSHOOT_61")
+         fi
+         if [ -n "$COMMITS" ]; then
+          git cherry-pick $COMMITS
+         fi
         fi
