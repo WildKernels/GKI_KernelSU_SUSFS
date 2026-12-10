@@ -23,18 +23,21 @@ runs:
         cp "${{ github.workspace }}/susfs4ksu/kernel_patches/include/linux/"* "${{ github.workspace }}/kernel/common/include/linux/"
         cp ${{ github.workspace }}/susfs4ksu/kernel_patches/50_add_susfs_in_gki-${{ inputs.version }}.patch ./
 
-    - name: Guard the priority-uid-filter credential helpers
-      # Upstream added susfs_switch_to_ksu_domain()/susfs_restore_creds() outside
-      # the #ifdef that guards their only callers. BakaSU's kernel tree on the
-      # older branches has no CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER symbol, so the
-      # callers compile out and the definitions become dead code:
-      #   fs/susfs.c:183:21: error: unused function 'susfs_switch_to_ksu_domain'
-      #   fs/susfs.c:217:13: error: unused function 'susfs_restore_creds'
-      # Wrap them in the same switch. No-op where the symbol exists.
-      shell: bash
-      working-directory: ${{ github.workspace }}/kernel/common
-      run: |
-        python3 "${{ github.workspace }}/.github/scripts/susfs_guard_priority_helpers.py" fs/susfs.c
+    # Commented out: 6.18 has CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER, so both
+    # callers exist and neither definition is dead code. Only the older
+    # branches whose KSU tree lacks the symbol need this wrap.
+    # - name: Guard the priority-uid-filter credential helpers
+    #   # Upstream added susfs_switch_to_ksu_domain()/susfs_restore_creds() outside
+    #   # the #ifdef that guards their only callers. BakaSU's kernel tree on the
+    #   # older branches has no CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER symbol, so the
+    #   # callers compile out and the definitions become dead code:
+    #   #   fs/susfs.c:183:21: error: unused function 'susfs_switch_to_ksu_domain'
+    #   #   fs/susfs.c:217:13: error: unused function 'susfs_restore_creds'
+    #   # Wrap them in the same switch. No-op where the symbol exists.
+    #   shell: bash
+    #   working-directory: ${{ github.workspace }}/kernel/common
+    #   run: |
+    #     python3 "${{ github.workspace }}/.github/scripts/susfs_guard_priority_helpers.py" fs/susfs.c
 
     # Pre-i_user_ns() kernels (5.10 / 5.15, and old 6.1) pass the mount namespace
     # explicitly to i_uid_into_mnt(); fs/susfs.c is written against the newer
@@ -44,17 +47,19 @@ runs:
     #          parameter of type 'struct user_namespace *'
     #   make[1]: *** [...: fs/susfs.o] Error 1
     # Rewrite the two call sites to &init_user_ns when the helper is absent.
-    - name: Adapt fs/susfs.c for kernels without i_user_ns()
-      shell: bash
-      working-directory: ${{ github.workspace }}/kernel/common
-      run: |
-        if grep -q 'i_user_ns' include/linux/fs.h; then
-          echo "i_user_ns() present - fs/susfs.c needs no idmap adaptation"
-          exit 0
-        fi
-        # Python, not sed: '&' in a sed replacement expands to the whole match
-        # and mangles the call site (learned the hard way).
-        python3 "${{ github.workspace }}/.github/scripts/susfs_idmap_compat.py" fs/susfs.c
+    # Commented out: 6.18 has i_user_ns() in include/linux/fs.h, so the step
+    # would only print "needs no idmap adaptation" and exit.
+    # - name: Adapt fs/susfs.c for kernels without i_user_ns()
+    #   shell: bash
+    #   working-directory: ${{ github.workspace }}/kernel/common
+    #   run: |
+    #     if grep -q 'i_user_ns' include/linux/fs.h; then
+    #       echo "i_user_ns() present - fs/susfs.c needs no idmap adaptation"
+    #       exit 0
+    #     fi
+    #     # Python, not sed: '&' in a sed replacement expands to the whole match
+    #     # and mangles the call site (learned the hard way).
+    #     python3 "${{ github.workspace }}/.github/scripts/susfs_idmap_compat.py" fs/susfs.c
 
     # Fake patches restored selectively: only -le (lower sublevel, context-adding)
     # blocks are enabled. -ge blocks (context-removal, e.g. deleting #include lines
