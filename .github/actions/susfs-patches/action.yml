@@ -159,44 +159,18 @@ runs:
           sed -i '/^#include <linux\/sched\/sysctl.h>$/a #include <linux/zswap.h>' mm/memory.c
         fi
 
-    # Android 16 6.12 fake patches stay fully disabled - all are -ge (context removal)
-    # - name: Apply Android 16 6.12 Fake Patches
+    # Commented out: re-inserts the `#include <trace/hooks/*.h>` lines Google
+    # dropped from the GKI sources, which the SUSFS patch still lists as hunk #1
+    # context (namespace.c, task_mmu.c, super.c...). Not needed on the newest
+    # sublevels, where the include context already matches.
+    # - name: Restore patch include context
+    #   # Re-insert the missing include lines in the order the patch expects and
+    #   # stub any header that no longer exists. Idempotent, no version gates.
     #   shell: bash
-    #   if: inputs.version == 'android16-6.12'
     #   working-directory: ${{ github.workspace }}/kernel/common
     #   run: |
-    #     echo "Applying 6.12 SUSFS fixes"
-    #     if [ "${{ inputs.sublevel }}" -ge "58" ]; then
-    #       echo "Applying exec.c Android 16 6.12 Fake Patch"
-    #       sed -i '/^#include <linux\/dma-buf.h>$/d' fs/exec.c
-    #     fi
-    #     if [ "${{ inputs.sublevel }}" -ge "69" ]; then
-    #       echo "Applying task_mmu.c Android 16 6.12 Fake Patch"
-    #       sed -i 's/vma_data_pages/vma_pages/g' fs/proc/task_mmu.c
-    #     fi
-    #     # Sublevel 92 (2026-09) and lts refactored show_smaps_rollup to use
-    #     # proc_maps_locking_ctx / proc_get_vma() / smap_gather_stats_range(),
-    #     # replacing the do { ... } for_each_vma loop the SUSFS patch is written
-    #     # against - including the "Case 4" partial-range block, whose work moved
-    #     # into smap_gather_stats_range(). Reshape it back so those two patch
-    #     # hunks apply. susfs-revert-patches restores the 92 form immediately
-    #     # after the patch, before anything is compiled.
-    #     if [ "${{ inputs.sublevel }}" -ge "92" ]; then
-    #       echo "Applying task_mmu.c show_smaps_rollup reshape for 6.12 sublevel 92+"
-    #       python3 "${{ github.workspace }}/.github/scripts/susfs_fake_612.py" fs/proc/task_mmu.c apply
-    #     fi
-
-    - name: Restore patch include context
-      # Google keeps dropping `#include <trace/hooks/*.h>` lines from the GKI
-      # sources while the SUSFS patch still lists them as hunk #1 context, so
-      # patch fails on those sublevels (namespace.c, task_mmu.c, super.c...).
-      # Re-insert the missing include lines in the order the patch expects and
-      # stub any header that no longer exists. Idempotent, no version gates.
-      shell: bash
-      working-directory: ${{ github.workspace }}/kernel/common
-      run: |
-        python3 "${{ github.workspace }}/.github/scripts/susfs_restore_context.py" \
-          "50_add_susfs_in_gki-${{ inputs.version }}.patch" "$PWD"
+    #     python3 "${{ github.workspace }}/.github/scripts/susfs_restore_context.py" \
+    #       "50_add_susfs_in_gki-${{ inputs.version }}.patch" "$PWD"
 
     - name: Apply Kernel SUSFS Patches
       shell: bash
