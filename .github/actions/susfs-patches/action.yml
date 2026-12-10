@@ -23,44 +23,6 @@ runs:
         cp "${{ github.workspace }}/susfs4ksu/kernel_patches/include/linux/"* "${{ github.workspace }}/kernel/common/include/linux/"
         cp ${{ github.workspace }}/susfs4ksu/kernel_patches/50_add_susfs_in_gki-${{ inputs.version }}.patch ./
 
-    # Commented out: 6.18 has CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER, so both
-    # callers exist and neither definition is dead code. Only the older
-    # branches whose KSU tree lacks the symbol need this wrap.
-    # - name: Guard the priority-uid-filter credential helpers
-    #   # Upstream added susfs_switch_to_ksu_domain()/susfs_restore_creds() outside
-    #   # the #ifdef that guards their only callers. BakaSU's kernel tree on the
-    #   # older branches has no CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER symbol, so the
-    #   # callers compile out and the definitions become dead code:
-    #   #   fs/susfs.c:183:21: error: unused function 'susfs_switch_to_ksu_domain'
-    #   #   fs/susfs.c:217:13: error: unused function 'susfs_restore_creds'
-    #   # Wrap them in the same switch. No-op where the symbol exists.
-    #   shell: bash
-    #   working-directory: ${{ github.workspace }}/kernel/common
-    #   run: |
-    #     python3 "${{ github.workspace }}/.github/scripts/susfs_guard_priority_helpers.py" fs/susfs.c
-
-    # Pre-i_user_ns() kernels (5.10 / 5.15, and old 6.1) pass the mount namespace
-    # explicitly to i_uid_into_mnt(); fs/susfs.c is written against the newer
-    # i_user_ns() helper, so it fails to compile there:
-    #   error: implicit declaration of function 'i_user_ns'
-    #   error: incompatible integer to pointer conversion passing 'int' to
-    #          parameter of type 'struct user_namespace *'
-    #   make[1]: *** [...: fs/susfs.o] Error 1
-    # Rewrite the two call sites to &init_user_ns when the helper is absent.
-    # Commented out: 6.18 has i_user_ns() in include/linux/fs.h, so the step
-    # would only print "needs no idmap adaptation" and exit.
-    # - name: Adapt fs/susfs.c for kernels without i_user_ns()
-    #   shell: bash
-    #   working-directory: ${{ github.workspace }}/kernel/common
-    #   run: |
-    #     if grep -q 'i_user_ns' include/linux/fs.h; then
-    #       echo "i_user_ns() present - fs/susfs.c needs no idmap adaptation"
-    #       exit 0
-    #     fi
-    #     # Python, not sed: '&' in a sed replacement expands to the whole match
-    #     # and mangles the call site (learned the hard way).
-    #     python3 "${{ github.workspace }}/.github/scripts/susfs_idmap_compat.py" fs/susfs.c
-
     # Fake patches restored selectively: only -le (lower sublevel, context-adding)
     # blocks are enabled. -ge blocks (context-removal, e.g. deleting #include lines
     # like trace/hooks/blk.h and trace/hooks/mm.h) stay disabled because they break
@@ -159,45 +121,10 @@ runs:
           sed -i '/^#include <linux\/sched\/sysctl.h>$/a #include <linux/zswap.h>' mm/memory.c
         fi
 
-    # Commented out: re-inserts the `#include <trace/hooks/*.h>` lines Google
-    # dropped from the GKI sources, which the SUSFS patch still lists as hunk #1
-    # context (namespace.c, task_mmu.c, super.c...). Not needed on the newest
-    # sublevels, where the include context already matches.
-    # - name: Restore patch include context
-    #   # Re-insert the missing include lines in the order the patch expects and
-    #   # stub any header that no longer exists. Idempotent, no version gates.
-    #   shell: bash
-    #   working-directory: ${{ github.workspace }}/kernel/common
-    #   run: |
-    #     python3 "${{ github.workspace }}/.github/scripts/susfs_restore_context.py" \
-    #       "50_add_susfs_in_gki-${{ inputs.version }}.patch" "$PWD"
-
     - name: Apply Kernel SUSFS Patches
       shell: bash
       working-directory: ${{ github.workspace }}/kernel/common
       run: |
-        # Version-specific pre-adaptation is disabled: the patch now runs as-is
-        # on every family, with 6.18 tolerating a failure.
-        #
-        # What used to run here:
-        #   android16-6.12 -> python3 apply_susfs_compat.py (sublevels below
-        #     6.12.92 predate the show_smaps_rollup refactor and the fs/exec.c
-        #     dma-buf include; ported from PR #342)
-        #   android17-6.18 -> python3 susfs_618_namespace_mnt_t_flags.py
-        #     (6.18.63 added `mnt->mnt_t_flags = old->mnt_t_flags & T_UNBINDABLE;`
-        #     to clone_mnt()'s prologue, which the fs/namespace.c hunk anchors on)
-        #   and the SUS_MAP hook in show_smaps_rollup() is not in the patch file
-        #   at all because Google keeps reworking that loop; it is inserted by
-        #   anchor further down, after the patch applies.
-        #
-        # if [ "${{ inputs.version }}" = "android16-6.12" ]; then
-        #   python3 "${{ github.workspace }}/.github/scripts/apply_susfs_compat.py" \
-        #     "$PWD" "50_add_susfs_in_gki-${{ inputs.version }}.patch"
-        # else
-        #   if [ "${{ inputs.version }}" = "android17-6.18" ]; then
-        #     python3 "${{ github.workspace }}/.github/scripts/susfs_618_namespace_mnt_t_flags.py" \
-        #       "$PWD" "50_add_susfs_in_gki-${{ inputs.version }}.patch"
-        #   fi
         if [ "${{ inputs.version }}" = "android17-6.18" ]; then
           # 6.18 continues past a failed hunk so the rest of the patch still
           # lands; every reject is uploaded by scan-patch-rejects.
@@ -208,20 +135,6 @@ runs:
           # a reversed/already-applied hunk must fail loudly, not be skipped.
           patch -p1 < 50_add_susfs_in_gki-${{ inputs.version }}.patch
         fi
-
-        # Commented out: the 6.18 post-patch repairs.
-        #   susfs_618_task_mmu.py      - SUS_MAP skip in show_smaps_rollup()
-        #   susfs_618_compile_fixes.py - fake mnt_id allocators (xarray + struct
-        #                                mount), -Wmissing-prototypes on the
-        #                                susfs_get_non_sus_* helpers, SELinux
-        #                                cred/task split
-        #   susfs_618_prototypes.py    - declares the ~21 undeclared fs/susfs.c
-        #                                functions (6.18 sets -Wmissing-prototypes)
-        # if [ "${{ inputs.version }}" = "android17-6.18" ]; then
-        #   python3 "${{ github.workspace }}/.github/scripts/susfs_618_task_mmu.py" "$PWD"
-        #   python3 "${{ github.workspace }}/.github/scripts/susfs_618_compile_fixes.py" "$PWD"
-        #   python3 "${{ github.workspace }}/.github/scripts/susfs_618_prototypes.py" "$PWD"
-        # fi
 
         # SUSFS's OPEN_REDIRECT code unconditionally calls VMA_PAD_START(), which
         # only exists on GKI branches that carry Google's page-size-migration
