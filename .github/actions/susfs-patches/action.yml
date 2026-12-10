@@ -235,16 +235,19 @@ runs:
           patch -p1 < 50_add_susfs_in_gki-${{ inputs.version }}.patch
         fi
 
-        if [ "${{ inputs.version }}" = "android17-6.18" ]; then
-          python3 "${{ github.workspace }}/.github/scripts/susfs_618_task_mmu.py" "$PWD"
-          # 6.18 API deltas the 6.12 patch cannot express: the fake-mnt_id
-          # allocators (xarray + struct mount changes), -Wmissing-prototypes on
-          # the susfs_get_non_sus_* helpers, and SELinux's cred/task split.
-          python3 "${{ github.workspace }}/.github/scripts/susfs_618_compile_fixes.py" "$PWD"
-          # 6.18 enables -Wmissing-prototypes by default; the 6.12 source only
-          # declares 19 of fs/susfs.c's ~40 non-static functions.
-          python3 "${{ github.workspace }}/.github/scripts/susfs_618_prototypes.py" "$PWD"
-        fi
+        # Commented out: the 6.18 post-patch repairs.
+        #   susfs_618_task_mmu.py      - SUS_MAP skip in show_smaps_rollup()
+        #   susfs_618_compile_fixes.py - fake mnt_id allocators (xarray + struct
+        #                                mount), -Wmissing-prototypes on the
+        #                                susfs_get_non_sus_* helpers, SELinux
+        #                                cred/task split
+        #   susfs_618_prototypes.py    - declares the ~21 undeclared fs/susfs.c
+        #                                functions (6.18 sets -Wmissing-prototypes)
+        # if [ "${{ inputs.version }}" = "android17-6.18" ]; then
+        #   python3 "${{ github.workspace }}/.github/scripts/susfs_618_task_mmu.py" "$PWD"
+        #   python3 "${{ github.workspace }}/.github/scripts/susfs_618_compile_fixes.py" "$PWD"
+        #   python3 "${{ github.workspace }}/.github/scripts/susfs_618_prototypes.py" "$PWD"
+        # fi
 
         # The 5.10/5.15/6.1 SUSFS patches widen show_fdinfo() to a 3-argument
         # callback but leave fanotify_fdinfo() at two, which only compiles while
