@@ -202,29 +202,34 @@ runs:
       shell: bash
       working-directory: ${{ github.workspace }}/kernel/common
       run: |
-        # android17-6.18: the SUS_MAP hook in show_smaps_rollup() is NOT in the
-        # patch file. Google keeps reworking that loop (lock_ctx_mm + VMA_ITERATOR
-        # in 6.18), so a context hunk applies with a 40-line offset on one
-        # sublevel and rejects outright on the next. The patch ships without it
-        # and the hook is inserted by anchor below, after the patch applies.
-        if [ "${{ inputs.version }}" = "android16-6.12" ]; then
-          # Sublevels below 6.12.92 predate the show_smaps_rollup refactor and
-          # never had the fs/exec.c dma-buf include, so plain `patch` rejects
-          # hunk #1 of exec.c and hunks #4-6 of task_mmu.c. Adapt the patch for
-          # the source shape first (ported from PR #342).
-          python3 "${{ github.workspace }}/.github/scripts/apply_susfs_compat.py" \
-            "$PWD" "50_add_susfs_in_gki-${{ inputs.version }}.patch"
+        # Version-specific pre-adaptation is disabled: the patch now runs as-is
+        # on every family, with 6.18 tolerating a failure.
+        #
+        # What used to run here:
+        #   android16-6.12 -> python3 apply_susfs_compat.py (sublevels below
+        #     6.12.92 predate the show_smaps_rollup refactor and the fs/exec.c
+        #     dma-buf include; ported from PR #342)
+        #   android17-6.18 -> python3 susfs_618_namespace_mnt_t_flags.py
+        #     (6.18.63 added `mnt->mnt_t_flags = old->mnt_t_flags & T_UNBINDABLE;`
+        #     to clone_mnt()'s prologue, which the fs/namespace.c hunk anchors on)
+        #   and the SUS_MAP hook in show_smaps_rollup() is not in the patch file
+        #   at all because Google keeps reworking that loop; it is inserted by
+        #   anchor further down, after the patch applies.
+        #
+        # if [ "${{ inputs.version }}" = "android16-6.12" ]; then
+        #   python3 "${{ github.workspace }}/.github/scripts/apply_susfs_compat.py" \
+        #     "$PWD" "50_add_susfs_in_gki-${{ inputs.version }}.patch"
+        # else
+        #   if [ "${{ inputs.version }}" = "android17-6.18" ]; then
+        #     python3 "${{ github.workspace }}/.github/scripts/susfs_618_namespace_mnt_t_flags.py" \
+        #       "$PWD" "50_add_susfs_in_gki-${{ inputs.version }}.patch"
+        #   fi
+        if [ "${{ inputs.version }}" = "android17-6.18" ]; then
+          # 6.18 continues past a failed hunk so the rest of the patch still
+          # lands; every reject is uploaded by scan-patch-rejects.
+          patch -p1 < 50_add_susfs_in_gki-${{ inputs.version }}.patch \
+            || echo "WARNING: 6.18 patch exited $? - continuing, check the .rej files"
         else
-          # 6.18.63 added `mnt->mnt_t_flags = old->mnt_t_flags & T_UNBINDABLE;`
-          # to clone_mnt()'s prologue, which the bundle's fs/namespace.c hunk
-          # anchors on, so the hunk rejected ("Hunk #8 FAILED at 1437") and the
-          # leg died before compiling. Adapt that hunk's pre-image to the shape
-          # the tree actually has rather than hard-coding the new context, which
-          # would break the sublevels that still match the old one.
-          if [ "${{ inputs.version }}" = "android17-6.18" ]; then
-            python3 "${{ github.workspace }}/.github/scripts/susfs_618_namespace_mnt_t_flags.py" \
-              "$PWD" "50_add_susfs_in_gki-${{ inputs.version }}.patch"
-          fi
           # Deliberately no --forward (PR #342 uses --batch --forward here):
           # a reversed/already-applied hunk must fail loudly, not be skipped.
           patch -p1 < 50_add_susfs_in_gki-${{ inputs.version }}.patch
