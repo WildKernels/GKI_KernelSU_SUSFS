@@ -1,0 +1,126 @@
+# 6.18_fix_rej_namespace.c.patch
+# fs/namespace.c — 9 hunk(s), every location the 6.12 SUSFS patch rejects
+# apply in kernel/common after 50_add_susfs_in_gki-android16-6.12.patch:
+#   patch -p1 < 6.18_fix_rej_namespace.c.patch
+
+diff --git a/fs/namespace.c b/fs/namespace.c
+--- a/fs/namespace.c
++++ b/fs/namespace.c
+@@ -37,6 +37,15 @@
+ 
+ #include "pnode.h"
+ #include "internal.h"
++#ifdef CONFIG_KSU_SUSFS
++#include <linux/susfs_def.h>
++#endif // #ifdef CONFIG_KSU_SUSFS
++#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
++extern bool susfs_is_current_ksu_domain(void);
++extern struct static_key_true susfs_is_sdcard_android_data_not_decrypted;
++
++#define CL_COPY_MNT_NS BIT(25) /* used by copy_mnt_ns() */
++#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+ #include <trace/hooks/blk.h>
+ 
+ /* Maximum number of mounts in a mount namespace */
+@@ -84,6 +93,14 @@
+ #define MNT_UNIQUE_ID_OFFSET (1ULL << 31)
+ static u64 mnt_id_ctr = MNT_UNIQUE_ID_OFFSET;
+ 
++#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
++static atomic64_t sus_mnt_id_ctr = ATOMIC64_INIT(0);
++/* 6.18 allocates real mount ids from mnt_id_xa (ida_alloc_min(&mnt_id_ida) no longer
++ * exists); the SUSFS fake ids live above DEFAULT_KSU_MNT_ID in their own ida.
++ */
++static DEFINE_IDA(sus_mnt_id_ida);
++#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
++
+ static struct hlist_head *mount_hashtable __ro_after_init;
+ static struct hlist_head *mountpoint_hashtable __ro_after_init;
+ static struct kmem_cache *mnt_cache __ro_after_init;
+@@ -231,6 +248,16 @@
+ 
+ static void mnt_free_id(struct mount *mnt)
+ {
++#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
++	/* An unshared sus mount borrows old->mnt_id, it is not ours to free. */
++	if (unlikely(mnt->mnt.mnt_flags & VFSMOUNT_MNT_FLAGS_KSU_UNSHARED_MNT))
++		return;
++	/* Fake ids for ksu mounts come from sus_mnt_id_ida, not mnt_id_xa. */
++	if (unlikely(mnt->mnt_id >= DEFAULT_KSU_MNT_ID)) {
++		ida_free(&sus_mnt_id_ida, mnt->mnt_id);
++		return;
++	}
++#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+ 	xa_erase(&mnt_id_xa, mnt->mnt_id);
+ }
+ 
+@@ -321,7 +348,7 @@
+ 		//   "atomic64_read(&mnt_id_ctr) + atomic64_inc_return(&sus_mnt_id_ctr);"
+ 		// - It will not do any harm for now even if the next few legit mounts
+ 		//   collide with the same mnt_id_unique as the previous sus mounts.
+-		mnt->mnt_id_unique = atomic64_read(&mnt_id_ctr) + atomic64_inc_return(&sus_mnt_id_ctr);
++		mnt->mnt_id_unique = READ_ONCE(mnt_id_ctr) + atomic64_inc_return(&sus_mnt_id_ctr);
+ 
+ 		if (name) {
+ 			mnt->mnt_devname = kstrdup_const(name,
+@@ -375,7 +402,7 @@
+ 	int res;
+ 
+ 	if (mnt) {
+-		res = ida_alloc_min(&mnt_id_ida, DEFAULT_KSU_MNT_ID, GFP_KERNEL);
++		res = ida_alloc_min(&sus_mnt_id_ida, DEFAULT_KSU_MNT_ID, GFP_KERNEL);
+ 		if (res < 0)
+ 			goto out_free_cache;
+ 
+@@ -384,7 +411,7 @@
+ 		//   "atomic64_read(&mnt_id_ctr) + atomic64_inc_return(&sus_mnt_id_ctr);"
+ 		// - It will not do any harm for now even if the next few legit mounts
+ 		//   collide with the same mnt_id_unique as the previous sus mounts.
+-		mnt->mnt_id_unique = atomic64_read(&mnt_id_ctr) + atomic64_inc_return(&sus_mnt_id_ctr);
++		mnt->mnt_id_unique = READ_ONCE(mnt_id_ctr) + atomic64_inc_return(&sus_mnt_id_ctr);
+ 
+ 		if (name) {
+ 			mnt->mnt_devname = kstrdup_const(name,
+@@ -1339,7 +1366,21 @@
+ 	if (!fc->root)
+ 		return ERR_PTR(-EINVAL);
+ 
++#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
++	// - We will just stop checking for ksu process if /sdcard/Android is accessible,
++	//   for the sake of performance
++	if (static_branch_unlikely(&susfs_is_sdcard_android_data_not_decrypted)) {
++		if (susfs_is_current_ksu_domain()) {
++			mnt = susfs_alloc_non_unshare_ksu_vfsmnt(fc->source ?: "none");
++			goto bypass_orig_flow;
++		}
++	}
++#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
++
+ 	mnt = alloc_vfsmnt(fc->source);
++#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
++bypass_orig_flow:
++#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+ 	if (!mnt)
+ 		return ERR_PTR(-ENOMEM);
+ 
+@@ -1463,6 +1504,10 @@
+ 		set_mnt_shared(mnt);
+ 
+ 	mnt->mnt.mnt_idmap = mnt_idmap_get(mnt_idmap(&old->mnt));
++#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
++	if (unlikely(is_mnt_ksu_unshared))
++		mnt->mnt.mnt_flags |= VFSMOUNT_MNT_FLAGS_KSU_UNSHARED_MNT;
++#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+ 
+ 	setup_mnt(mnt, root);
+ 
+@@ -4334,6 +4379,9 @@
+ 	copy_flags = CL_COPY_UNBINDABLE | CL_EXPIRE;
+ 	if (user_ns != ns->user_ns)
+ 		copy_flags |= CL_SLAVE;
++#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
++	copy_flags |= CL_COPY_MNT_NS;
++#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+ 	new = copy_tree(old, old->mnt.mnt_root, copy_flags);
+ 	if (IS_ERR(new)) {
+ 		emptied_ns = new_ns;

@@ -1,0 +1,38 @@
+# 6.18_fix_rej_readdir.c.patch
+# fs/readdir.c — 3 hunk(s), every location the 6.12 SUSFS patch rejects
+# apply in kernel/common after 50_add_susfs_in_gki-android16-6.12.patch:
+#   patch -p1 < 6.18_fix_rej_readdir.c.patch
+
+diff --git a/fs/readdir.c b/fs/readdir.c
+--- a/fs/readdir.c
++++ b/fs/readdir.c
+@@ -298,6 +298,9 @@
+ 	int reclen = ALIGN(offsetof(struct linux_dirent, d_name) + namlen + 2,
+ 		sizeof(long));
+ 	int prev_reclen;
++#ifdef CONFIG_KSU_SUSFS_SUS_PATH
++	struct inode *inode;
++#endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
+ 	unsigned int flags = d_type;
+ 
+ 	BUILD_BUG_ON(FILLDIR_FLAG_NOINTR & S_DT_MASK);
+@@ -407,6 +410,9 @@
+ 	int reclen = ALIGN(offsetof(struct linux_dirent64, d_name) + namlen + 1,
+ 		sizeof(u64));
+ 	int prev_reclen;
++#ifdef CONFIG_KSU_SUSFS_SUS_PATH
++	struct inode *inode;
++#endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
+ 	unsigned int flags = d_type;
+ 
+ 	BUILD_BUG_ON(FILLDIR_FLAG_NOINTR & S_DT_MASK);
+@@ -616,6 +622,9 @@
+ 	int reclen = ALIGN(offsetof(struct compat_linux_dirent, d_name) +
+ 		namlen + 2, sizeof(compat_long_t));
+ 	int prev_reclen;
++#ifdef CONFIG_KSU_SUSFS_SUS_PATH
++	struct inode *inode;
++#endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
+ 	unsigned int flags = d_type;
+ 
+ 	BUILD_BUG_ON(FILLDIR_FLAG_NOINTR & S_DT_MASK);

@@ -1,0 +1,27 @@
+# 6.18_fix_rej_memory.c.patch
+# mm/memory.c — 1 hunk(s), every location the 6.12 SUSFS patch rejects
+# apply in kernel/common after 50_add_susfs_in_gki-android16-6.12.patch:
+#   patch -p1 < 6.18_fix_rej_memory.c.patch
+
+diff --git a/mm/memory.c b/mm/memory.c
+--- a/mm/memory.c
++++ b/mm/memory.c
+@@ -6944,8 +6944,18 @@
+ 		void *maddr;
+ 		struct folio *folio;
+ 		struct vm_area_struct *vma = NULL;
++#ifdef CONFIG_KSU_SUSFS_SUS_MAP
++		struct page *page = NULL;
++
++		if (vma && vma->vm_file && SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file)))
++			break;
++
++		page = ptshare_get_user_page_vma_remote(mm, addr,
++							     gup_flags, &vma);
++#else
+ 		struct page *page = ptshare_get_user_page_vma_remote(mm, addr,
+ 							     gup_flags, &vma);
++#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
+ 
+ 		if (IS_ERR(page)) {
+ 			/* We might need to expand the stack to access it */
