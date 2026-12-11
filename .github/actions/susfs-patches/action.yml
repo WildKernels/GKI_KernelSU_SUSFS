@@ -129,8 +129,13 @@ runs:
           patch -p1 < 50_add_susfs_in_gki-android16-6.12.patch \
             || echo "WARNING: 6.18 base patch exited $? - continuing, rejects are handled below"
 
+          fixdir="${{ github.workspace }}/.github/actions/susfs-patches"
+          if grep -q '__VM_NO_COMPAT' fs/proc/task_mmu.c 2>/dev/null; then
+            patch -p1 < "$fixdir/6.18_fix_page_compat.patch"
+          fi
+
           for rej in $(find . -name '*.rej' | sort); do
-            fix="${{ github.workspace }}/.github/actions/susfs-patches/6.18_fix_rej_$(basename "$rej" .rej).patch"
+            fix="$fixdir/6.18_fix_rej_$(basename "$rej" .rej).patch"
             if [ -f "$fix" ]; then
               patch -p1 < "$fix"
             else
