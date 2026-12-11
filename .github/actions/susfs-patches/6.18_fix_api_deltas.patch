@@ -88,6 +88,25 @@
  	/*
  	 * Basic control over ability to set these attributes at all.
  	 */
+--- a/fs/statfs.c
++++ b/fs/statfs.c
+@@ -81,12 +81,16 @@
+ 	return retval;
+ }
+ 
+ #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
++int statfs_by_dentry_wrapper(struct dentry *dentry, struct kstatfs *buf);
++
+ int statfs_by_dentry_wrapper(struct dentry *dentry, struct kstatfs *buf){
+ 	return statfs_by_dentry(dentry, buf);
+ }
+ 
++int calculate_f_flags_wrapper(struct vfsmount *mnt);
++
+ int calculate_f_flags_wrapper(struct vfsmount *mnt)
+ {
+ 	return calculate_f_flags(mnt);
+ }
 --- a/fs/susfs.c
 +++ b/fs/susfs.c
 @@ -55,8 +55,10 @@
@@ -139,13 +158,35 @@
  
  bool susfs_is_uid_allowed_for_sus_path(uid_t uid);
  
-+bool susfs_is_uid_allowed_for_sus_path(uid_t uid);
++bool susfs_is_inode_sus_path(struct inode *inode);
 +
  __attribute__((hot)) bool susfs_is_inode_sus_path(struct inode *inode)
  {
  	uid_t uid = current_uid().val % 100000;
  	struct fuse_inode *fi = NULL;
-@@ -1131,8 +1141,10 @@
+@@ -803,8 +813,10 @@
+ /*
+  * Lockless lookup for the sus_path hiding path.
+  * Returns true if the uid is denied to see the added sus paths by the sus path uid filter.
+  */
++bool susfs_is_uid_allowed_for_sus_path(uid_t uid);
++
+ bool susfs_is_uid_allowed_for_sus_path(uid_t uid) {
+ 	struct susfs_sus_path_uid_filter_bitmap *bitmap;
+ 
+ 	if (uid >= 90000)
+@@ -1105,8 +1117,10 @@
+ 	}
+ 	SUSFS_LOGI("CMD_SUSFS_UPDATE_SUS_KSTAT -> ret: %d\n", info.err);
+ }
+ 
++bool susfs_is_inode_sus_kstat(struct inode *inode, bool *out_is_fuse);
++
+ __attribute__((hot)) bool susfs_is_inode_sus_kstat(struct inode *inode, bool *out_is_fuse) {
+ 	struct fuse_inode *fi = NULL;
+ 
+ 	if (!inode)
+@@ -1131,8 +1145,10 @@
  		return true;
  	return false;
  }
@@ -156,7 +197,7 @@
  {
  	struct st_susfs_sus_kstat_hlist *entry = NULL;
  	struct fuse_inode *fi = NULL;
-@@ -1196,8 +1208,10 @@
+@@ -1196,8 +1212,10 @@
  	}
  	rcu_read_unlock();
  }
@@ -167,7 +208,7 @@
  	struct st_susfs_sus_kstat_hlist *entry = NULL;
  	struct fuse_inode *fi = NULL;
  	unsigned long target_ino = 0;
-@@ -1239,8 +1253,10 @@
+@@ -1239,8 +1257,10 @@
  	}
  	rcu_read_unlock();
  }
@@ -178,7 +219,7 @@
  	struct st_susfs_sus_kstat_hlist *entry = NULL;
  	struct inode *target_inode = inode;
  
-@@ -1260,8 +1276,10 @@
+@@ -1260,8 +1280,10 @@
  	rcu_read_unlock();
  	return -EINVAL;
  }
@@ -189,7 +230,7 @@
  	struct st_susfs_sus_kstat_hlist *entry = NULL;
  
  	rcu_read_lock();
-@@ -1277,8 +1295,10 @@
+@@ -1277,8 +1299,10 @@
  	}
  	rcu_read_unlock();
  }
@@ -200,7 +241,7 @@
  	struct st_susfs_sus_kstat_hlist *entry = NULL;
  
  	rcu_read_lock();
-@@ -1438,8 +1458,10 @@
+@@ -1438,8 +1462,10 @@
  		kfree(info);
  	}
  }
@@ -211,7 +252,7 @@
  	unsigned seq;
  	char *buf = (char *)kmalloc(SUSFS_FAKE_CMDLINE_OR_BOOTCONFIG_SIZE, GFP_KERNEL);
  
-@@ -1620,8 +1642,10 @@
+@@ -1620,8 +1646,10 @@
  	}
  	SUSFS_LOGI("CMD_SUSFS_ADD_OPEN_REDIRECT -> ret: %d\n", info.err);
  }
@@ -222,7 +263,7 @@
  	struct st_susfs_open_redirect_hlist *entry = NULL;
  	struct filename *new_filename = NULL;
  	int srcu_idx = srcu_read_lock(&susfs_srcu_open_redirect);
-@@ -1665,8 +1689,10 @@
+@@ -1665,8 +1693,10 @@
  	srcu_read_unlock(&susfs_srcu_open_redirect, srcu_idx);
  	return new_filename;
  }
@@ -233,7 +274,7 @@
  	struct st_susfs_open_redirect_hlist *entry = NULL;
  	int srcu_idx = srcu_read_lock(&susfs_srcu_open_redirect);
  
-@@ -1693,8 +1719,10 @@
+@@ -1693,8 +1723,10 @@
  	srcu_read_unlock(&susfs_srcu_open_redirect, srcu_idx);
  	return -ENOENT;
  }
@@ -244,7 +285,7 @@
  	struct st_susfs_open_redirect_hlist *entry = NULL;
  	int srcu_idx = srcu_read_lock(&susfs_srcu_open_redirect);
  
-@@ -1718,8 +1746,10 @@
+@@ -1718,8 +1750,10 @@
  	return -ENOENT;
  }
  
@@ -255,7 +296,7 @@
  	struct st_susfs_open_redirect_hlist *entry = NULL;
  
  	if (!out_spoofed_name || *out_spoofed_name != NULL) {
-@@ -2184,8 +2214,10 @@
+@@ -2184,8 +2218,10 @@
  /*
   * Lockless lookup for the getpriority/setpriority syscall path.
   * Returns true if the uid is hidden by the priority uid filter.
@@ -266,25 +307,6 @@
  	struct susfs_priority_uid_filter_bitmap *bitmap;
  
  	uid_t app_id = uid % 100000;
---- a/fs/statfs.c
-+++ b/fs/statfs.c
-@@ -81,12 +81,16 @@
- 	return retval;
- }
- 
- #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
-+int statfs_by_dentry_wrapper(struct dentry *dentry, struct kstatfs *buf);
-+
- int statfs_by_dentry_wrapper(struct dentry *dentry, struct kstatfs *buf){
- 	return statfs_by_dentry(dentry, buf);
- }
- 
-+int calculate_f_flags_wrapper(struct vfsmount *mnt);
-+
- int calculate_f_flags_wrapper(struct vfsmount *mnt)
- {
- 	return calculate_f_flags(mnt);
- }
 --- a/security/selinux/ss/services.c
 +++ b/security/selinux/ss/services.c
 @@ -4147,35 +4147,45 @@
