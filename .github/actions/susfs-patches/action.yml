@@ -127,7 +127,7 @@ runs:
       working-directory: ${{ github.workspace }}/kernel/common
       run: |
         if [ "${{ inputs.version }}" = "android17-6.18" ]; then
-          patch -p1 < 50_add_susfs_in_gki-${{ inputs.version }}.patch \
+          patch -p1 < 50_add_susfs_in_gki-android17-6.18.patch \
             || echo "WARNING: 6.18 base patch exited $? - continuing, rejects are handled below"
 
           for fix in "${{ github.workspace }}"/.github/actions/susfs-patches/6.18_fix_rej_*.patch; do
