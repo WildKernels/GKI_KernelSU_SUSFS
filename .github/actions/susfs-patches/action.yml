@@ -126,10 +126,6 @@ runs:
       working-directory: ${{ github.workspace }}/kernel/common
       run: |
         if [ "${{ inputs.version }}" = "android17-6.18" ]; then
-          # 6.18 runs the unmodified upstream 6.12 patch. A handful of hunks
-          # reject on every sublevel; the rest still land, and each file that
-          # rejected is then completed by its own fix patch, which sits next to
-          # this action as 6.18_fix_rej_<basename>.patch.
           patch -p1 < 50_add_susfs_in_gki-*.patch \
             || echo "WARNING: 6.18 base patch exited $? - continuing, rejects are handled below"
 
@@ -137,8 +133,6 @@ runs:
             patch -p1 < "$fix"
           done
         else
-          # Deliberately no --forward (PR #342 uses --batch --forward here):
-          # a reversed/already-applied hunk must fail loudly, not be skipped.
           patch -p1 < 50_add_susfs_in_gki-*.patch
         fi
 
