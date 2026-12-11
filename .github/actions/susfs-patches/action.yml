@@ -142,6 +142,14 @@ runs:
               echo "no fix patch for $rej"
             fi
           done
+
+          # 6.18 deltas the 6.12 patch cannot carry: struct mount lost
+          # mnt_umounting and its slave lists became hlist, GKI now errors on
+          # missing prototypes, and SELinux split per-cred state out of
+          # task_security_struct into cred_security_struct.
+          if grep -q 'INIT_LIST_HEAD(&mnt->mnt_umounting);' fs/namespace.c; then
+            patch -p1 < "$fixdir/6.18_fix_api_deltas.patch"
+          fi
         else
           patch -p1 < 50_add_susfs_in_gki-${{ inputs.version }}.patch
         fi

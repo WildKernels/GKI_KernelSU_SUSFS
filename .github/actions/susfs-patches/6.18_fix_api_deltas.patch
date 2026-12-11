@@ -1,0 +1,90 @@
+--- a/fs/namespace.c
++++ b/fs/namespace.c
+@@ -330,16 +330,20 @@
+ 
+ 	return count;
+ #else
+ 	return mnt->mnt_count;
+ #endif
+ }
+ 
+ #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
++int susfs_get_non_sus_mnt_id_from_mnt(struct mount *orig_mnt);
++u64 susfs_get_non_sus_mnt_id_unique_from_mnt(struct mount *orig_mnt);
++struct vfsmount *susfs_get_non_sus_vfsmnt_from_vfsmnt(struct vfsmount *vfsmnt);
++
+ /* A copy of alloc_vfsmnt() but allocates the fake mnt_id for mounts
+  * that are unshared by ksu process
+  */
+ static struct mount *susfs_alloc_unshare_ksu_vfsmnt(const char *name, int old_mnt_id)
+ {
+ 	struct mount *mnt = kmem_cache_zalloc(mnt_cache, GFP_KERNEL);
+ 
+ 	if (mnt) {
+@@ -369,20 +373,19 @@
+ #endif
+ 
+ 		INIT_HLIST_NODE(&mnt->mnt_hash);
+ 		INIT_LIST_HEAD(&mnt->mnt_child);
+ 		INIT_LIST_HEAD(&mnt->mnt_mounts);
+ 		INIT_LIST_HEAD(&mnt->mnt_list);
+ 		INIT_LIST_HEAD(&mnt->mnt_expire);
+ 		INIT_LIST_HEAD(&mnt->mnt_share);
+-		INIT_LIST_HEAD(&mnt->mnt_slave_list);
+-		INIT_LIST_HEAD(&mnt->mnt_slave);
++		INIT_HLIST_HEAD(&mnt->mnt_slave_list);
++		INIT_HLIST_NODE(&mnt->mnt_slave);
+ 		INIT_HLIST_NODE(&mnt->mnt_mp_list);
+-		INIT_LIST_HEAD(&mnt->mnt_umounting);
+ 		INIT_HLIST_HEAD(&mnt->mnt_stuck_children);
+ 		RB_CLEAR_NODE(&mnt->mnt_node);
+ 		mnt->mnt.mnt_idmap = &nop_mnt_idmap;
+ 	}
+ 	return mnt;
+ 
+ #ifdef CONFIG_SMP
+ out_free_devname:
+@@ -432,20 +435,19 @@
+ #endif
+ 
+ 		INIT_HLIST_NODE(&mnt->mnt_hash);
+ 		INIT_LIST_HEAD(&mnt->mnt_child);
+ 		INIT_LIST_HEAD(&mnt->mnt_mounts);
+ 		INIT_LIST_HEAD(&mnt->mnt_list);
+ 		INIT_LIST_HEAD(&mnt->mnt_expire);
+ 		INIT_LIST_HEAD(&mnt->mnt_share);
+-		INIT_LIST_HEAD(&mnt->mnt_slave_list);
+-		INIT_LIST_HEAD(&mnt->mnt_slave);
++		INIT_HLIST_HEAD(&mnt->mnt_slave_list);
++		INIT_HLIST_NODE(&mnt->mnt_slave);
+ 		INIT_HLIST_NODE(&mnt->mnt_mp_list);
+-		INIT_LIST_HEAD(&mnt->mnt_umounting);
+ 		INIT_HLIST_HEAD(&mnt->mnt_stuck_children);
+ 		RB_CLEAR_NODE(&mnt->mnt_node);
+ 		mnt->mnt.mnt_idmap = &nop_mnt_idmap;
+ 	}
+ 	return mnt;
+ 
+ #ifdef CONFIG_SMP
+ out_free_devname:
+--- a/security/selinux/hooks.c
++++ b/security/selinux/hooks.c
+@@ -6951,17 +6951,17 @@
+ 	if (attr)
+ 		return selinux_lsm_setattr(attr, value, size);
+ 	return -EINVAL;
+ }
+ 
+ #ifdef CONFIG_KSU_SUSFS
+ static int susfs_selinux_lsm_setattr(u64 attr, void *value, size_t size)
+ {
+-	struct task_security_struct *tsec;
++	struct cred_security_struct *tsec;
+ 	struct cred *new;
+ 	u32 mysid = current_sid(), sid = 0, ptsid;
+ 	int error;
+ 	char *str = value;
+ 
+ 	/*
+ 	 * Basic control over ability to set these attributes at all.
+ 	 */
