@@ -54,12 +54,6 @@ runs:
         echo "SUSFS_COMMIT=$SUSFS_COMMIT" >> "$GITHUB_ENV"
         echo "Using SUSFS commit: $SUSFS_COMMIT"
 
-        # The 6.18 leg looks for the patch by its own version name.
-        if [ "${{ inputs.version }}" = "android17-6.18" ]; then
-          cp kernel_patches/50_add_susfs_in_gki-android16-6.12.patch \
-             kernel_patches/50_add_susfs_in_gki-android17-6.18.patch
-        fi
-
         # Pershoot's KernelSU-Next (dev-susfs fork) SUSFS fixes. Other flavors use
         # the simonpunk checkout as-is.
         #
