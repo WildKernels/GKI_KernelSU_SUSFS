@@ -17,7 +17,6 @@ runs:
   using: "composite"
   steps:
     - name: Clone SUSFS Branch
-      if: inputs.version != 'android17-6.18'
       shell: bash
       run: |
         set -euo pipefail
@@ -34,7 +33,11 @@ runs:
           return 1
         }
 
-        SUSFS_BRANCH="gki-${{ inputs.version }}"
+        if [ "${{ inputs.version }}" = "android17-6.18" ]; then
+          SUSFS_BRANCH="gki-android16-6.12"
+        else
+          SUSFS_BRANCH="gki-${{ inputs.version }}"
+        fi
         SUSFS_REPO="https://gitlab.com/simonpunk/susfs4ksu.git"
 
         echo "Preparing SUSFS for branch: $SUSFS_BRANCH"
@@ -50,6 +53,12 @@ runs:
         SUSFS_COMMIT="$(git rev-parse HEAD)"
         echo "SUSFS_COMMIT=$SUSFS_COMMIT" >> "$GITHUB_ENV"
         echo "Using SUSFS commit: $SUSFS_COMMIT"
+
+        # The 6.18 leg looks for the patch by its own version name.
+        if [ "${{ inputs.version }}" = "android17-6.18" ]; then
+          cp kernel_patches/50_add_susfs_in_gki-android16-6.12.patch \
+             kernel_patches/50_add_susfs_in_gki-android17-6.18.patch
+        fi
 
         # Pershoot's KernelSU-Next (dev-susfs fork) SUSFS fixes. Other flavors use
         # the simonpunk checkout as-is.
