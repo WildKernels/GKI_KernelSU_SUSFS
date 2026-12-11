@@ -21,15 +21,7 @@ runs:
         # Apply base SUSFS patches
         cp "${{ github.workspace }}/susfs4ksu/kernel_patches/fs/"* "${{ github.workspace }}/kernel/common/fs/"
         cp "${{ github.workspace }}/susfs4ksu/kernel_patches/include/linux/"* "${{ github.workspace }}/kernel/common/include/linux/"
-        # 6.18 has no SUSFS branch of its own, so it patches from the 6.12 one;
-        # copy it under the version name every step below expects.
-        if [ "${{ inputs.version }}" = "android17-6.18" ]; then
-          SUSFS_PATCH=50_add_susfs_in_gki-android16-6.12.patch
-        else
-          SUSFS_PATCH=50_add_susfs_in_gki-${{ inputs.version }}.patch
-        fi
-        cp "${{ github.workspace }}/susfs4ksu/kernel_patches/${SUSFS_PATCH}" \
-           "50_add_susfs_in_gki-${{ inputs.version }}.patch"
+        cp "${{ github.workspace }}"/susfs4ksu/kernel_patches/50_add_susfs_in_gki-*.patch ./
 
     # Fake patches restored selectively: only -le (lower sublevel, context-adding)
     # blocks are enabled. -ge blocks (context-removal, e.g. deleting #include lines
@@ -138,7 +130,7 @@ runs:
           # reject on every sublevel; the rest still land, and each file that
           # rejected is then completed by its own fix patch, which sits next to
           # this action as 6.18_fix_rej_<basename>.patch.
-          patch -p1 < 50_add_susfs_in_gki-${{ inputs.version }}.patch \
+          patch -p1 < 50_add_susfs_in_gki-*.patch \
             || echo "WARNING: 6.18 base patch exited $? - continuing, rejects are handled below"
 
           for fix in "${{ github.workspace }}"/.github/actions/susfs-patches/6.18_fix_rej_*.patch; do
@@ -147,7 +139,7 @@ runs:
         else
           # Deliberately no --forward (PR #342 uses --batch --forward here):
           # a reversed/already-applied hunk must fail loudly, not be skipped.
-          patch -p1 < 50_add_susfs_in_gki-${{ inputs.version }}.patch
+          patch -p1 < 50_add_susfs_in_gki-*.patch
         fi
 
         # SUSFS's OPEN_REDIRECT code unconditionally calls VMA_PAD_START(), which
