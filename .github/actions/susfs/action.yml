@@ -42,12 +42,11 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        if [ "${{ inputs.version }}" = "android17-6.18" ]; then
-          echo "android17-6.18: no upstream SUSFS branch, using the local 6.12->6.18 port"
-          echo "commit=local-618" >> "$GITHUB_OUTPUT"
-          exit 0
-        fi
-        if [ "${{ inputs.root_flavor }}" = "next" ]; then
+        if [ "${{ inputs.root_flavor }}" = "next" ] && [ "${{ inputs.version }}" = "android17-6.18" ]; then
+          BRANCH="gki-android16-6.12"
+          SUSFS_COMMIT="$(git ls-remote https://gitlab.com/simonpunk/susfs4ksu.git "refs/heads/${BRANCH}" | cut -f1)"
+          echo "KernelSU-Next: resolving SUSFS at latest on ${BRANCH} -> ${SUSFS_COMMIT}"
+        elif [ "${{ inputs.root_flavor }}" = "next" ]; then
           BRANCH="gki-${{ inputs.android_version }}-${{ inputs.kernel_version }}"
           SUSFS_COMMIT="$(git ls-remote https://gitlab.com/simonpunk/susfs4ksu.git "refs/heads/${BRANCH}" | cut -f1)"
           echo "KernelSU-Next: resolving SUSFS at latest on ${BRANCH} -> ${SUSFS_COMMIT}"
