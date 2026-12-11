@@ -137,7 +137,7 @@ runs:
           for rej in $(find . -name '*.rej' | sort); do
             fix="$fixdir/6.18_fix_rej_$(basename "$rej" .rej).patch"
             if [ -f "$fix" ]; then
-              patch -p1 < "$fix"
+              patch -p1 < "$fix" && rm -f "$rej"
             else
               echo "no fix patch for $rej"
             fi
