@@ -153,4 +153,9 @@ runs:
           echo "Added VMA_PAD_START fallback definition to fs/proc/task_mmu.c"
         fi
 
-
+        # The same block also calls __VM_NO_COMPAT and __fold_filemap_fixup_entry,
+        # which only Pixel trees carry. Stub them where the tree has no real one.
+        if grep -q '__fold_filemap_fixup_entry' fs/proc/task_mmu.c && \
+           ! grep -rq --include=*.h '__fold_filemap_fixup_entry' include/; then
+          python3 "${{ github.workspace }}/.github/scripts/susfs_618_mm_helpers.py" fs/proc/task_mmu.c
+        fi
