@@ -21,7 +21,8 @@ runs:
         # Apply base SUSFS patches
         cp "${{ github.workspace }}/susfs4ksu/kernel_patches/fs/"* "${{ github.workspace }}/kernel/common/fs/"
         cp "${{ github.workspace }}/susfs4ksu/kernel_patches/include/linux/"* "${{ github.workspace }}/kernel/common/include/linux/"
-        cp "${{ github.workspace }}"/susfs4ksu/kernel_patches/50_add_susfs_in_gki-*.patch ./
+        cp "${{ github.workspace }}"/susfs4ksu/kernel_patches/50_add_susfs_in_gki-*.patch \
+           "50_add_susfs_in_gki-${{ inputs.version }}.patch"
 
     # Fake patches restored selectively: only -le (lower sublevel, context-adding)
     # blocks are enabled. -ge blocks (context-removal, e.g. deleting #include lines
@@ -126,14 +127,14 @@ runs:
       working-directory: ${{ github.workspace }}/kernel/common
       run: |
         if [ "${{ inputs.version }}" = "android17-6.18" ]; then
-          patch -p1 < 50_add_susfs_in_gki-*.patch \
+          patch -p1 < 50_add_susfs_in_gki-${{ inputs.version }}.patch \
             || echo "WARNING: 6.18 base patch exited $? - continuing, rejects are handled below"
 
           for fix in "${{ github.workspace }}"/.github/actions/susfs-patches/6.18_fix_rej_*.patch; do
             patch -p1 < "$fix"
           done
         else
-          patch -p1 < 50_add_susfs_in_gki-*.patch
+          patch -p1 < 50_add_susfs_in_gki-${{ inputs.version }}.patch
         fi
 
         # SUSFS's OPEN_REDIRECT code unconditionally calls VMA_PAD_START(), which
