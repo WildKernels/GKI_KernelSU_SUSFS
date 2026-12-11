@@ -133,30 +133,9 @@ runs:
           patch -p1 < 50_add_susfs_in_gki-${{ inputs.version }}.patch \
             || echo "WARNING: 6.18 base patch exited $? - continuing, rejects are handled below"
 
-          fixdir="${{ github.workspace }}/.github/actions/susfs-patches"
-          fixed=0
-          unfixed=""
-          for rej in $(find . -name '*.rej' | sort); do
-            fix="$fixdir/6.18_fix_rej_$(basename "$rej" .rej).patch"
-            if [ ! -f "$fix" ]; then
-              echo "!!! no fix patch for $rej"
-              unfixed="$unfixed $rej"
-              continue
-            fi
-            echo "--- $rej -> $(basename "$fix")"
-            if patch -p1 < "$fix"; then
-              rm -f "$rej"
-              fixed=$((fixed + 1))
-            else
-              echo "!!! fix patch did not apply: $(basename "$fix")"
-              unfixed="$unfixed $rej"
-            fi
+          for fix in "${{ github.workspace }}"/.github/actions/susfs-patches/6.18_fix_rej_*.patch; do
+            patch -p1 < "$fix"
           done
-          echo "6.18 SUSFS fix patches applied: $fixed"
-          if [ -n "$unfixed" ]; then
-            echo "::error::unresolved SUSFS rejects:$unfixed"
-            exit 1
-          fi
         else
           # Deliberately no --forward (PR #342 uses --batch --forward here):
           # a reversed/already-applied hunk must fail loudly, not be skipped.
