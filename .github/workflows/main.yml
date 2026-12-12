@@ -249,22 +249,22 @@ jobs:
           # patches, so the next build is the real test of whether those hunks
           # still apply and whether the KMI holds. Preceded by two ksud clippy
           # fixes (f5643b0a, 098be426).
-          PIN_KERNELSU="64833c005eca6a8dc3d73ec2d37d84c37e0d9ad2"
+          PIN_KERNELSU="fdd2012b811825045f757d6dc502707558f140f7"
           # BakaSU: official main tip (7b65bde0, 2026-11-16). Still tracks latest
           # despite the fa12ffd fake_state
           # removal - the 5 older branches (12-5.10/13-5.10/13-5.15/14-5.15/
           # 14-6.1) fs patches reference `fake_state` and will fail to link with
           # latest BakaSU; 6.6/6.12/6.18 are unaffected. Watch those 5 families.
-          PIN_BAKASU="7b65bde0710b5e7c6f755545cb15a4abd417f3a8"
+          PIN_BAKASU="ee6f4c6d95aceb355856382e933b796e32df47d1"
           # SukiSU-Ultra: builtin tip (4bec532d, 2026-11-16); defines fake_state
           # itself and calls the susfs_def.h no_su API -> OK on tips. Note the
           # repo's default branch (main, b8bd4b6c) is used only for SUSFS-off
           # builds, which resolve it at run time rather than from this pin.
-          PIN_SUKISU_ULTRA="4bec532dd447e2852aa8932afa768255350c103a"
+          PIN_SUKISU_ULTRA="1439545f12bffe0263690ba862139b70ee5f20cf"
           # FinaSU: susfs-integrated fork of the tiann restructure; pin tracks
           # the susfs4ksu v2.3 ABI era its supercall dispatch is written against.
           # master tip 06d71e8a (2026-11-16).
-          PIN_FINASU="06d71e8a08bb8789563e390ab1e9e6cc78ed1af2"
+          PIN_FINASU="e2be5f05de1a1b8e765f8f8729b3965b9fc459fc"
           # SUSFS (gitlab simonpunk/susfs4ksu): every gki-<family> branch moved
           # two commits (2026-11-06): "KernelSU: Sync with upstream" (the
           # 10_enable_susfs_for_ksu patch, +9 lines) and "kernel: ratelimit on
@@ -285,34 +285,34 @@ jobs:
           # merged the feature first). Every branch also keeps the earlier
           # priority uid filter, so the config list needs no change.
           declare -A PIN_SUSFS=(
-            [susfs_commit_android12_5_10]="784ac9e6fd49bb02499b5b60c57ccc9d0c680204"
-            [susfs_commit_android13_5_10]="d480b312d650601888550529695706f4a112e29e"
-            [susfs_commit_android13_5_15]="c1d1da42b74771944207ec45aaceff9c57e84985"
-            [susfs_commit_android14_5_15]="a293ab199ff84b7482d57ece06b4199411cd5c01"
-            [susfs_commit_android14_6_1]="f76b81f2a6bf98e4029cc0c823c054edbec29803"
-            [susfs_commit_android15_6_6]="f98f08223bbf469cc0a1542166383d253557fc32"
-            [susfs_commit_android16_6_12]="9b0b13f069673b9b07b713a5c66977de4d62b175"
+            [susfs_commit_android12_5_10]="b171b24ba026cd9e66f7f99b7ea4852d1bf9c916"
+            [susfs_commit_android13_5_10]="787b6b6cd2da0d221c6eafa0a0b618900307bbf0"
+            [susfs_commit_android13_5_15]="5ce1171a03e2a165515e119222ad8f22f6d3046b"
+            [susfs_commit_android14_5_15]="bb8ec39b1eb4c9b49061f96fb25abdb090accdb8"
+            [susfs_commit_android14_6_1]="84b95fd9aa1e653a8a876ccfb7ef47cff4e47586"
+            [susfs_commit_android15_6_6]="d04eb3aea3afe4e56863b5e6d4cdc25eca935e3e"
+            [susfs_commit_android16_6_12]="13815a70fb2f25e01783d4dccf5aa031e9facdbc"
           )
           # BakaSU keeps its own SUSFS pin set (kept separate so it can diverge
           # again). Values = the same verified branch tips as PIN_SUSFS.
           declare -A PIN_SUSFS_BAKASU=(
-            [susfs_commit_android12_5_10]="784ac9e6fd49bb02499b5b60c57ccc9d0c680204"
-            [susfs_commit_android13_5_10]="d480b312d650601888550529695706f4a112e29e"
-            [susfs_commit_android13_5_15]="c1d1da42b74771944207ec45aaceff9c57e84985"
-            [susfs_commit_android14_5_15]="a293ab199ff84b7482d57ece06b4199411cd5c01"
-            [susfs_commit_android14_6_1]="f76b81f2a6bf98e4029cc0c823c054edbec29803"
-            [susfs_commit_android15_6_6]="f98f08223bbf469cc0a1542166383d253557fc32"
-            [susfs_commit_android16_6_12]="9b0b13f069673b9b07b713a5c66977de4d62b175"
+            [susfs_commit_android12_5_10]="b171b24ba026cd9e66f7f99b7ea4852d1bf9c916"
+            [susfs_commit_android13_5_10]="787b6b6cd2da0d221c6eafa0a0b618900307bbf0"
+            [susfs_commit_android13_5_15]="5ce1171a03e2a165515e119222ad8f22f6d3046b"
+            [susfs_commit_android14_5_15]="bb8ec39b1eb4c9b49061f96fb25abdb090accdb8"
+            [susfs_commit_android14_6_1]="84b95fd9aa1e653a8a876ccfb7ef47cff4e47586"
+            [susfs_commit_android15_6_6]="d04eb3aea3afe4e56863b5e6d4cdc25eca935e3e"
+            [susfs_commit_android16_6_12]="13815a70fb2f25e01783d4dccf5aa031e9facdbc"
           )
           # SukiSU-Ultra keeps its own SUSFS pin set too (same starting values).
           declare -A PIN_SUSFS_SUKISU_ULTRA=(
-            [susfs_commit_android12_5_10]="784ac9e6fd49bb02499b5b60c57ccc9d0c680204"
-            [susfs_commit_android13_5_10]="d480b312d650601888550529695706f4a112e29e"
-            [susfs_commit_android13_5_15]="c1d1da42b74771944207ec45aaceff9c57e84985"
-            [susfs_commit_android14_5_15]="a293ab199ff84b7482d57ece06b4199411cd5c01"
-            [susfs_commit_android14_6_1]="f76b81f2a6bf98e4029cc0c823c054edbec29803"
-            [susfs_commit_android15_6_6]="f98f08223bbf469cc0a1542166383d253557fc32"
-            [susfs_commit_android16_6_12]="9b0b13f069673b9b07b713a5c66977de4d62b175"
+            [susfs_commit_android12_5_10]="b171b24ba026cd9e66f7f99b7ea4852d1bf9c916"
+            [susfs_commit_android13_5_10]="787b6b6cd2da0d221c6eafa0a0b618900307bbf0"
+            [susfs_commit_android13_5_15]="5ce1171a03e2a165515e119222ad8f22f6d3046b"
+            [susfs_commit_android14_5_15]="bb8ec39b1eb4c9b49061f96fb25abdb090accdb8"
+            [susfs_commit_android14_6_1]="84b95fd9aa1e653a8a876ccfb7ef47cff4e47586"
+            [susfs_commit_android15_6_6]="d04eb3aea3afe4e56863b5e6d4cdc25eca935e3e"
+            [susfs_commit_android16_6_12]="13815a70fb2f25e01783d4dccf5aa031e9facdbc"
           )
 
           pick() { # pinned repo ref  -> pinned when verified, else latest
