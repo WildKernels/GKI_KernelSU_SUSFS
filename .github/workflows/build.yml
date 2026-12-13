@@ -93,13 +93,15 @@ jobs:
 
       - name: Download Prefetched Stock Configs
         # Hard requirement: without the stock configs there is nothing to build
-        # against, so this waits for the producer leg and then fails the job
-        # rather than falling through to a live download.
+        # against, so this fails the job rather than falling through to a live
+        # download.
         #
-        # The wait is needed because each family leg calls this workflow
-        # separately: the producing leg uploads stock-configs-<family> while a
-        # consuming leg may already be running, and GitHub indexes artifacts a
-        # few seconds after the upload reports success.
+        # main.yml now produces them in a standalone `stock-configs` job that
+        # every family caller `needs:`, so by the time a build job runs the
+        # artifact exists and this is only waiting for GitHub to index it
+        # (seconds). It used to be a 10-minute race against a producer that was
+        # itself a root-flavour leg and could be queued ~40 minutes late on a
+        # 500-job run.
         if: inputs.stock_config_artifact != ''
         shell: bash
         env:
@@ -110,19 +112,25 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p stock-configs
-          for attempt in $(seq 1 40); do
-            if gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" --paginate \
-                 --jq '.artifacts[].name' 2>/dev/null | grep -Fxq "$ARTIFACT"; then
-              gh run download "$RUN_ID" --repo "$REPO" -n "$ARTIFACT" -D stock-configs
-              n=$(find stock-configs -name 'stock_*.config' | wc -l)
-              echo "stock configs: $n file(s) from $ARTIFACT"
-              [ "$n" -gt 0 ] || { echo "::error title=stock configs::$ARTIFACT is empty"; exit 1; }
-              exit 0
+          for attempt in $(seq 1 12); do
+            if listing="$(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" --paginate \
+                             --jq '.artifacts[].name' 2>&1)"; then
+              if printf '%s\n' "$listing" | grep -Fxq "$ARTIFACT"; then
+                gh run download "$RUN_ID" --repo "$REPO" -n "$ARTIFACT" -D stock-configs
+                n=$(find stock-configs -name 'stock_*.config' | wc -l)
+                echo "stock configs: $n file(s) from $ARTIFACT"
+                [ "$n" -gt 0 ] || { echo "::error title=stock configs::$ARTIFACT is empty"; exit 1; }
+                exit 0
+              fi
+            else
+              # Do not swallow this: an API 403/rate limit used to look exactly
+              # like "not uploaded yet" and burned the whole wait.
+              echo "::warning title=stock configs::artifact list query failed on attempt ${attempt}/12: $(printf '%s' "$listing" | head -c 300)"
             fi
-            echo "stock configs: $ARTIFACT not uploaded yet (attempt $attempt/40), waiting 15s"
-            sleep 15
+            echo "stock configs: $ARTIFACT not indexed yet (attempt $attempt/12), waiting 10s"
+            sleep 10
           done
-          echo "::error title=stock configs::$ARTIFACT was never uploaded - refusing to build without the stock configs"
+          echo "::error title=stock configs::$ARTIFACT is missing - the stock-configs job for this family did not produce it"
           exit 1
 
       - name: Validate Page Size

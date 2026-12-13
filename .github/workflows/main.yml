@@ -586,6 +586,225 @@ jobs:
           [ "$(git -C sources/nomount rev-parse HEAD)" = "${{ steps.resolve.outputs.nomount_commit }}" ] || \
             { echo "NoMount clone HEAD mismatch" >&2; exit 1; }
 
+  stock-configs:
+    # Produces the stock GKI configs ONCE per family, before any build leg.
+    #
+    # This used to live inside prepare.yml as a job of the first root-flavour
+    # leg, so it only existed if that flavour was part of the dispatch, and its
+    # consumers (every other leg, which polled the artifact list) started as
+    # soon as their own generate-matrix finished. On a 522-job run the producer
+    # job sat in the runner queue for 39 minutes while consumers burned their
+    # 10-minute wait and failed with "was never uploaded" - the artifact then
+    # appeared fine. As a standalone job every build leg `needs:` it, so the
+    # configs exist before a single leg starts and the root flavour is
+    # irrelevant.
+    needs: resolve-sources
+    if: >-
+      (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
+      && !inputs.test_release_notes
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - family: android12-5.10
+            choice: 5.10.x-android12
+          - family: android13-5.10
+            choice: 5.10.x-android13
+          - family: android13-5.15
+            choice: 5.15.x-android13
+          - family: android14-5.15
+            choice: 5.15.x-android14
+          - family: android14-6.1
+            choice: 6.1.x-android14
+          - family: android15-6.6
+            choice: 6.6.x-android15
+          - family: android16-6.12
+            choice: 6.12.x-android16
+          - family: android17-6.18
+            choice: 6.18.x-android17
+    runs-on: ubuntu-latest
+    steps:
+      - name: Skip families that this dispatch does not build
+        id: gate
+        shell: bash
+        env:
+          CHOICE: ${{ matrix.choice }}
+          REQUESTED: ${{ inputs.kernel_build_version }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "schedule" ] && [ -z "$REQUESTED" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"          # nightly: every family
+          elif [ "$REQUESTED" = "All" ] || [ "$REQUESTED" = "$CHOICE" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "stock-configs: ${CHOICE} not part of this dispatch - skipping"
+          fi
+
+      - name: Checkout Repository
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/checkout@v7
+
+      - name: Derive Kernel Versions
+        if: steps.gate.outputs.enabled == 'true'
+        id: prep
+        shell: bash
+        env:
+          FAMILY: ${{ matrix.family }}
+        run: |
+          set -euo pipefail
+          CONFIG=".github/config/${FAMILY}.json"
+          [ -f "$CONFIG" ] || { echo "::error::missing $CONFIG" >&2; exit 1; }
+          VERSION_SLUG="$(printf '%s' "$FAMILY" | tr '._' '-')"
+          # The config rows only carry sublevel/date - generate-matrix expands
+          # them into android_version/kernel_version rows. Here the family name
+          # is the source of truth: android16-6.12 -> android 16, kernel 6.12.
+          ANDROID_NUM="$(printf '%s' "$FAMILY" | sed -n 's/^android\([0-9]\{1,\}\).*/\1/p')"
+          KVER="${FAMILY#*-}"
+          [ -n "$ANDROID_NUM" ] || { echo "::error::cannot parse the android version from ${FAMILY}" >&2; exit 1; }
+          [ -n "$KVER" ] || { echo "::error::cannot parse the kernel version from ${FAMILY}" >&2; exit 1; }
+          printf '%s %s\n' "$KVER" "$ANDROID_NUM" > "${RUNNER_TEMP}/stock-pairs.txt"
+          {
+            echo "version_slug=${VERSION_SLUG}"
+            echo "kvers=${KVER}"
+          } >> "$GITHUB_OUTPUT"
+          echo "[*] stock-configs: family=${VERSION_SLUG} kernel=${KVER} android=${ANDROID_NUM}"
+
+      - name: Resolve Upstream Prebuilt Revisions
+        if: steps.gate.outputs.enabled == 'true'
+        id: heads
+        shell: bash
+        run: |
+          set -euo pipefail
+          HASH_INPUT=""
+          : > "${RUNNER_TEMP}/stock-heads.txt"
+          # gitiles JSON payloads start with a )]}' prefix line - strip it.
+          while read -r KVER ANDROID_NUM; do
+            [ -n "$KVER" ] || continue
+            BASE="https://android.googlesource.com/kernel/prebuilts/${KVER}/arm64"
+            MAIN_HEAD="$(curl -fsSL --retry 3 --max-time 30 "${BASE}/+refs/heads/main?format=JSON" | tail -n +2 | jq -r --arg r "refs/heads/main" '.[$r].value // empty' || true)"
+            REL_HEAD="$(curl -fsSL --retry 3 --max-time 30 "${BASE}/+refs/heads/android${ANDROID_NUM}-release?format=JSON" | tail -n +2 | jq -r --arg r "refs/heads/android${ANDROID_NUM}-release" '.[$r].value // empty' || true)"
+            HASH_INPUT="${HASH_INPUT}${KVER}:${MAIN_HEAD}:${REL_HEAD}"$'\n'
+            echo "${KVER}=${MAIN_HEAD}${REL_HEAD}" >> "${RUNNER_TEMP}/stock-heads.txt"
+            echo "[*] ${KVER} (android${ANDROID_NUM}): main=${MAIN_HEAD:0:12} release=${REL_HEAD:0:12}"
+          done < "${RUNNER_TEMP}/stock-pairs.txt"
+          CACHE_KEY="stock-configs-v1-$(printf '%s' "$HASH_INPUT" | sha256sum | cut -d' ' -f1)"
+          echo "cache_key=${CACHE_KEY}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Stock Config Cache
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/stock-configs
+          key: ${{ steps.heads.outputs.cache_key }}
+          restore-keys: |
+            stock-configs-v1-
+
+      - name: Fetch Missing Stock Kernels and Extract Configs
+        if: steps.gate.outputs.enabled == 'true'
+        shell: bash
+        env:
+          PAGE_SIZE: ${{ inputs.page_size || '4k' }}
+          KVERS: ${{ steps.prep.outputs.kvers }}
+        run: |
+          set -uo pipefail
+          STOCK_DIR="${RUNNER_TEMP}/stock-configs"
+          mkdir -p "$STOCK_DIR"
+
+          fetch_one() {
+            # $1 = kernel version, $2 = subdir suffix ("" or /16k), $3 = output .config path
+            local KVER="$1" SUBDIR="$2" OUT="$3" MAJ REF URL BASE
+            MAJ="$(awk -v k="$KVER" '$1 == k { print $2; exit }' "${RUNNER_TEMP}/stock-pairs.txt")"
+            BASE="https://android.googlesource.com/kernel/prebuilts/${KVER}/arm64"
+            # Newer kernels land on an android<NN>-release branch first; main
+            # can be an empty tree until AOSP promotes them (6.18 today).
+            for REF in "refs/heads/main" "refs/heads/android${MAJ}-release"; do
+              URL="${BASE}/+/${REF}${SUBDIR}/kernel-${KVER}-gz?format=TEXT"
+              echo "[*] Downloading kernel-${KVER}-gz${SUBDIR} @ ${REF}"
+              if curl -fsSL --retry 3 --retry-delay 5 --max-time 600 "$URL" | base64 -d > "${OUT}.img" && [ -s "${OUT}.img" ]; then
+                if sh .github/scripts/extract-ikconfig "${OUT}.img" > "$OUT" && [ -s "$OUT" ]; then
+                  rm -f "${OUT}.img"
+                  return 0
+                fi
+                echo "[!] extract-ikconfig failed for kernel-${KVER}-gz${SUBDIR}" >&2
+              fi
+              rm -f "${OUT}.img"
+            done
+            return 1
+          }
+
+          for KVER in $KVERS; do
+            CUR_HEAD="$(grep -m1 "^${KVER}=" "${RUNNER_TEMP}/stock-heads.txt" | cut -d= -f2- || true)"
+            OUT4="${STOCK_DIR}/stock_${KVER}.config"
+            if [ -f "$OUT4" ] && [ -n "$CUR_HEAD" ] \
+               && [ "$(cat "${STOCK_DIR}/heads/${KVER}.head" 2>/dev/null || true)" = "$CUR_HEAD" ]; then
+              echo "[+] ${KVER}: cache hit, upstream unchanged"
+            else
+              echo "[*] ${KVER}: fetching stock config (missing or upstream moved)"
+              if fetch_one "$KVER" "" "$OUT4"; then
+                mkdir -p "${STOCK_DIR}/heads"
+                printf '%s' "$CUR_HEAD" > "${STOCK_DIR}/heads/${KVER}.head"
+              else
+                echo "::error title=stock-configs::could not fetch stock config for ${KVER} - required, not optional" >&2
+                exit 1
+              fi
+            fi
+            if [ "$PAGE_SIZE" = "16k" ]; then
+              OUT16="${STOCK_DIR}/stock_${KVER}_16k.config"
+              if [ -f "$OUT16" ] && [ -n "$CUR_HEAD" ] \
+                 && [ "$(cat "${STOCK_DIR}/heads/${KVER}_16k.head" 2>/dev/null || true)" = "$CUR_HEAD" ]; then
+                echo "[+] ${KVER}: 16k cache hit, upstream unchanged"
+              else
+                echo "[*] ${KVER}: fetching 16k stock config"
+                if fetch_one "$KVER" "/16k" "$OUT16"; then
+                  mkdir -p "${STOCK_DIR}/heads"
+                  printf '%s' "$CUR_HEAD" > "${STOCK_DIR}/heads/${KVER}_16k.head"
+                else
+                  echo "::error title=stock-configs::could not fetch 16k stock config for ${KVER} - required, not optional" >&2
+                  exit 1
+                fi
+              fi
+            fi
+          done
+
+      - name: Assert Configs Exist
+        if: steps.gate.outputs.enabled == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          STOCK_DIR="${RUNNER_TEMP}/stock-configs"
+          if [ ! -d "$STOCK_DIR" ]; then
+            echo "::error title=stock-configs::no stock configs directory - the fetch step never ran"
+            exit 1
+          fi
+          n=$(find "$STOCK_DIR" -maxdepth 1 -name 'stock_*.config' -type f | wc -l)
+          echo "stock configs: ${n} file(s)"
+          find "$STOCK_DIR" -maxdepth 1 -name 'stock_*.config' -type f -printf '  %f\n' || true
+          # There is no build without these, so an empty directory is an error,
+          # never a warning - a green producer that uploads nothing leaves every
+          # consumer waiting and failing minutes later.
+          if [ "$n" -lt 1 ]; then
+            echo "::error title=stock-configs::no stock configs were produced for ${{ matrix.family }}"
+            exit 1
+          fi
+
+      - name: Save Stock Config Cache
+        if: steps.gate.outputs.enabled == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/stock-configs
+          key: ${{ steps.heads.outputs.cache_key }}
+
+      - name: Upload Stock Configs Artifact
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: stock-configs-${{ steps.prep.outputs.version_slug }}
+          path: ${{ runner.temp }}/stock-configs/stock_*.config
+          if-no-files-found: error
+
   list-manager-apks:
     needs: resolve-sources
     if: "github.event_name == 'workflow_dispatch' && !inputs.test_release_notes && needs.resolve-sources.outputs.manager_list != ''"
@@ -698,6 +917,7 @@ jobs:
     needs:
       - resolve-sources
       - build-nomount-module
+      - stock-configs
     if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.10.x-android12')"
     strategy:
       fail-fast: false
@@ -711,7 +931,6 @@ jobs:
       nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}
       kernel_patches_commit: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
       root_flavor: ${{ matrix.root.root_flavor }}
-      produce_stock_configs: ${{ matrix.root.produce }}
       root_commit: ${{ matrix.root.root_commit }}
       variant: ${{ matrix.root.variant }}
       ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
@@ -728,6 +947,7 @@ jobs:
     needs:
       - resolve-sources
       - build-nomount-module
+      - stock-configs
     if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.10.x-android13')"
     strategy:
       fail-fast: false
@@ -741,7 +961,6 @@ jobs:
       nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}
       kernel_patches_commit: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
       root_flavor: ${{ matrix.root.root_flavor }}
-      produce_stock_configs: ${{ matrix.root.produce }}
       root_commit: ${{ matrix.root.root_commit }}
       variant: ${{ matrix.root.variant }}
       ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
@@ -758,6 +977,7 @@ jobs:
     needs:
       - resolve-sources
       - build-nomount-module
+      - stock-configs
     if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.15.x-android13')"
     strategy:
       fail-fast: false
@@ -771,7 +991,6 @@ jobs:
       nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}
       kernel_patches_commit: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
       root_flavor: ${{ matrix.root.root_flavor }}
-      produce_stock_configs: ${{ matrix.root.produce }}
       root_commit: ${{ matrix.root.root_commit }}
       variant: ${{ matrix.root.variant }}
       ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
@@ -788,6 +1007,7 @@ jobs:
     needs:
       - resolve-sources
       - build-nomount-module
+      - stock-configs
     if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.15.x-android14')"
     strategy:
       fail-fast: false
@@ -801,7 +1021,6 @@ jobs:
       nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}
       kernel_patches_commit: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
       root_flavor: ${{ matrix.root.root_flavor }}
-      produce_stock_configs: ${{ matrix.root.produce }}
       root_commit: ${{ matrix.root.root_commit }}
       variant: ${{ matrix.root.variant }}
       ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
@@ -818,6 +1037,7 @@ jobs:
     needs:
       - resolve-sources
       - build-nomount-module
+      - stock-configs
     if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.1.x-android14')"
     strategy:
       fail-fast: false
@@ -831,7 +1051,6 @@ jobs:
       nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}
       kernel_patches_commit: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
       root_flavor: ${{ matrix.root.root_flavor }}
-      produce_stock_configs: ${{ matrix.root.produce }}
       root_commit: ${{ matrix.root.root_commit }}
       variant: ${{ matrix.root.variant }}
       ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
@@ -848,6 +1067,7 @@ jobs:
     needs:
       - resolve-sources
       - build-nomount-module
+      - stock-configs
     if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.6.x-android15')"
     strategy:
       fail-fast: false
@@ -861,7 +1081,6 @@ jobs:
       nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}
       kernel_patches_commit: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
       root_flavor: ${{ matrix.root.root_flavor }}
-      produce_stock_configs: ${{ matrix.root.produce }}
       root_commit: ${{ matrix.root.root_commit }}
       variant: ${{ matrix.root.variant }}
       ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
@@ -878,6 +1097,7 @@ jobs:
     needs:
       - resolve-sources
       - build-nomount-module
+      - stock-configs
     if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.12.x-android16')"
     strategy:
       fail-fast: false
@@ -891,7 +1111,6 @@ jobs:
       nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}
       kernel_patches_commit: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
       root_flavor: ${{ matrix.root.root_flavor }}
-      produce_stock_configs: ${{ matrix.root.produce }}
       root_commit: ${{ matrix.root.root_commit }}
       variant: ${{ matrix.root.variant }}
       ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
@@ -908,6 +1127,7 @@ jobs:
     needs:
       - resolve-sources
       - build-nomount-module
+      - stock-configs
     if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.18.x-android17')"
     strategy:
       fail-fast: false
@@ -926,7 +1146,6 @@ jobs:
       nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}
       kernel_patches_commit: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
       root_flavor: ${{ matrix.root.root_flavor }}
-      produce_stock_configs: ${{ matrix.root.produce }}
       root_commit: ${{ matrix.root.root_commit }}
       variant: ${{ matrix.root.variant }}
       ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
