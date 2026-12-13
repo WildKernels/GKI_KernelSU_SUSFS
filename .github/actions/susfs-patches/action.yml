@@ -222,7 +222,30 @@ runs:
           fi
           # Deliberately no --forward (PR #342 uses --batch --forward here):
           # a reversed/already-applied hunk must fail loudly, not be skipped.
-          patch -p1 < 50_add_susfs_in_gki-${{ inputs.version }}.patch
+          if ! patch -p1 < 50_add_susfs_in_gki-${{ inputs.version }}.patch; then
+            # One reject is expected on 5.10/5.15 lts: those branches backported
+            # `if (error) goto out_path;` after vfs_getattr() in vfs_statx(),
+            # which this SUSFS hunk predates, so hunk #6 (the getname_flags +
+            # SUS_KSTAT rewrite) no longer matches. Reshape that one hunk, and
+            # only when the reject IS that hunk against THAT shape - a reject
+            # anywhere else, or this hunk against a tree that already carries
+            # the fix, still fails the step.
+            if [ -f fs/stat.c.rej ] \
+               && grep -q '^+orig_flow:' fs/stat.c.rej \
+               && grep -qF 'error = user_path_at(dfd, filename, lookup_flags, &path);' fs/stat.c \
+               && patch -p1 < "${{ github.workspace }}/.github/actions/susfs-patches/stat_vfs_statx_lts.patch"; then
+              rm -f fs/stat.c.rej
+              leftovers="$(find . -name '*.rej')"
+              if [ -n "$leftovers" ]; then
+                echo "::error::unexpected patch rejects: ${leftovers}"
+                exit 1
+              fi
+              echo "fs/stat.c: vfs_statx() reshaped for the lts vfs_getattr() error check"
+            else
+              echo "::error::SUSFS patch rejects are not covered by any fix patch" >&2
+              exit 1
+            fi
+          fi
         fi
 
         if [ "${{ inputs.version }}" = "android17-6.18" ]; then
