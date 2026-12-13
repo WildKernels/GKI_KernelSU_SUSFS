@@ -239,9 +239,14 @@ jobs:
 
           # Audited pins. Used only when commit_mode=verified.
           # Refreshed 2026-11-12 to each upstream branch tip.
-          # NoMount is deliberately NOT pinned: it is a module-side component
-          # with no kernel contract, so it always tracks the dev tip even in
-          # verified mode (see the nomount_commit emit below).
+          # NoMount was deliberately unpinned until run 49108517594 built
+          # android12-5.10 at a stale husk of dev (5cec58b8) whose new sysfs
+          # kobject code declares mod_kobj_parent_backup outside #ifdef MODULE:
+          # an unused-variable warning everywhere, a hard -Werror failure on
+          # every sublevel with CONFIG_WERROR=y. dev rewrote that commit
+          # (510c4ac) with the declaration guarded, so the pin below is the
+          # current dev tip containing the fix.
+          PIN_NOMOUNT="40c99379b46e271ed0bad8dac68718fdd74c73d4"
           # KernelSU: official main tip (64833c00, 2026-11-14, "feat(kernel):
           # Add LSM hook for inode_setxattr (#3996)"). This one is NOT
           # userspace-only: it touches kernel/feature/selinux_hide.c,
@@ -324,9 +329,16 @@ jobs:
             fi
           }
 
-          # NoMount (pinned in verified mode, else dev tip)
-          # NoMount always tracks the dev tip - never pinned, in either mode.
-          emit nomount_commit "$(resolve_sha https://github.com/maxsteeel/nomount.git refs/heads/dev)"
+          # NoMount: pinned in verified mode (the tip is live-resolved in
+          # 'latest' mode). It was deliberately unpinned until run 49108517594
+          # built android12-5.10 at 5cec58b8 - a rewrite husk of dev whose
+          # kernel/src/nomount.c declares mod_kobj_parent_backup outside
+          # #ifdef MODULE, so it is an unused variable in built-in builds and
+          # -Werror killed every sublevel >= 149 (CONFIG_WERROR=y) while <= 136
+          # only warned. dev rewrote that commit as 510c4ac with the declaration
+          # properly guarded, and PIN_NOMOUNT below is the current dev tip
+          # containing it.
+          emit nomount_commit "$(pick "$PIN_NOMOUNT" https://github.com/maxsteeel/nomount.git refs/heads/dev)"
 
           # USB-Arsenal has no pin: the build clones its default branch, so the
           # tip resolved here is what the notes report. Only used for the notes,
