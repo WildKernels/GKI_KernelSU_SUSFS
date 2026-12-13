@@ -6,9 +6,18 @@ runs:
   steps:
     - name: Extract the built .config
       shell: bash
-      working-directory: ${{ github.workspace }}/kernel
+      # No working-directory here on purpose: this step runs with `if: always()`,
+      # so on a job that died before "Download Kernel Repository" the kernel/
+      # tree does not exist and a hardcoded cwd makes the runner fail to spawn
+      # bash at all ("working directory .../kernel. No such file or directory").
       run: |
         set -euo pipefail
+        cd "${{ github.workspace }}"
+        if [ ! -d kernel ]; then
+          echo "::warning title=.config::no kernel tree in this job - nothing to extract"
+          exit 0
+        fi
+        cd kernel
         # Kleaf writes it under the kernel_config rule output; build.sh writes it
         # into OUT_DIR. Locate it rather than hardcoding one path.
         CONFIG_FILE=""
