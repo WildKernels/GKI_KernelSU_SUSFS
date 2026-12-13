@@ -517,6 +517,8 @@ jobs:
           kernel_version: ${{ inputs.kernel_version }}
           os_patch_level: ${{ inputs.os_patch_level }}
           page_size: ${{ inputs.page_size }}
+          artifact_url: ${{ steps.kernel-artifact.outputs.artifact-url }}
+          artifact_digest: ${{ steps.kernel-artifact.outputs.artifact-digest }}
 
       - name: Upload Build Summary + Metadata
         uses: actions/upload-artifact@v7
