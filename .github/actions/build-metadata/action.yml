@@ -22,6 +22,14 @@ inputs:
   page_size:
     required: false
     default: '4k'
+  artifact_url:
+    description: 'artifact-url output of the upload-artifact step; when set, the API listing is skipped'
+    required: false
+    default: ''
+  artifact_digest:
+    description: 'artifact-digest output of the upload-artifact step (sha256:<hex> or bare hex)'
+    required: false
+    default: ''
 
 runs:
   using: "composite"
@@ -31,6 +39,8 @@ runs:
       env:
         GH_TOKEN: ${{ github.token }}
         SUMMARY_BASE: ${{ inputs.summary_base }}
+        ARTIFACT_URL: ${{ inputs.artifact_url }}
+        ARTIFACT_DIGEST: ${{ inputs.artifact_digest }}
       run: |
         set -euo pipefail
 
@@ -54,39 +64,82 @@ runs:
         summary_file="/tmp/build-summary-${SUMMARY_BASE}.md"
         artifacts_api="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100"
 
+        # One GET, WITHOUT --fail: the status code and body are the whole point.
+        # --fail used to turn any 403/429/5xx into "curl: (22)" and, under
+        # `set -e`, kill a job whose build had already succeeded - 23 of 522
+        # jobs in run 48968114918 died that way with no reason in the log.
+        api_get() { # url body_file header_file -> http status on stdout
+          local url="$1" body="$2" hdrs="$3"
+          curl --silent --show-error --location \
+            --connect-timeout 30 --max-time 120 \
+            --header "Authorization: Bearer ${GH_TOKEN}" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            --dump-header "$hdrs" \
+            --output "$body" \
+            --write-out '%{http_code}' "$url" 2>/dev/null || echo "000"
+        }
+
+        retry_after() { # header_file -> seconds, empty when absent
+          awk 'BEGIN{IGNORECASE=1} /^retry-after:/ {gsub(/\r/,"",$2); print $2}' "$1" | tail -1
+        }
+
         resolve_artifact() {
           local artifact_name="$1"
           local page=1
           local match=""
-          local page_file
-          local attempt
-          page_file="$(mktemp)"
+          local body hdrs code items attempt wait_for
+          local max_attempts=8
+          body="$(mktemp)"
+          hdrs="$(mktemp)"
 
           # GitHub indexes an artifact asynchronously: the upload step can
           # report "successfully finalized" and still not have the artifact in
           # the run's list for a second or two. Retry the whole lookup before
           # calling it missing, otherwise a just-uploaded artifact reads as
-          # absent and fails the step.
-          for attempt in 1 2 3 4 5 6; do
+          # absent and fails the step. The same loop absorbs rate limiting:
+          # a 403/429 backs off (honouring Retry-After) instead of aborting.
+          for attempt in $(seq 1 "$max_attempts"); do
             page=1
             match=""
+            local failed_http=0
 
             # Page through the artifacts API, checking each page for the exact
             # artifact name. Uses a temp file for jq input (not argv) so large
             # artifact lists can't exceed the OS argument-length limit.
             while :; do
-              curl --fail --silent --show-error --location \
-                --retry 5 --retry-delay 3 --retry-all-errors --connect-timeout 30 \
-                --header "Authorization: Bearer ${GH_TOKEN}" \
-                --header "X-GitHub-Api-Version: 2022-11-28" \
-                "${artifacts_api}&page=${page}" -o "$page_file"
+              code="$(api_get "${artifacts_api}&page=${page}" "$body" "$hdrs")"
+
+              case "$code" in
+                200) : ;;
+                403|429)
+                  wait_for="$(retry_after "$hdrs")"
+                  [ -n "$wait_for" ] || wait_for=$(( attempt * 15 ))
+                  echo "::warning title=Artifacts API::HTTP ${code} on attempt ${attempt}/${max_attempts}, backing off ${wait_for}s (rate limited): $(head -c 300 "$body")" >&2
+                  sleep "$wait_for"
+                  failed_http=1
+                  break ;;
+                404|410)
+                  echo "::warning title=Artifacts API::HTTP ${code} listing run artifacts (attempt ${attempt}/${max_attempts}): $(head -c 300 "$body")" >&2
+                  failed_http=1
+                  break ;;
+                000)
+                  echo "::warning title=Artifacts API::no response (attempt ${attempt}/${max_attempts})" >&2
+                  sleep $(( attempt * 5 ))
+                  failed_http=1
+                  break ;;
+                *)
+                  echo "::warning title=Artifacts API::HTTP ${code} on attempt ${attempt}/${max_attempts}: $(head -c 300 "$body")" >&2
+                  sleep $(( attempt * 5 ))
+                  failed_http=1
+                  break ;;
+              esac
 
               match="$(jq -r --arg name "$artifact_name" \
                 '[.artifacts[] | select((.name == $name or (.name | startswith($name))) and .expired == false)] | .[0]
                  | if . == null then "" else (.archive_download_url + "\t" + .digest) end' \
-                "$page_file")"
+                "$body")"
 
-              items="$(jq '(.artifacts | length) // 0' "$page_file")"
+              items="$(jq '(.artifacts | length) // 0' "$body")"
               if [ "$items" -lt 100 ] || [ -n "$match" ]; then
                 break
               fi
@@ -96,11 +149,13 @@ runs:
             if [ -n "$match" ]; then
               break
             fi
-            echo "  artifact '$artifact_name' not listed yet (attempt ${attempt}/6); re-querying in 10s" >&2
-            sleep 10
+            if [ "$failed_http" -eq 0 ]; then
+              echo "  artifact '$artifact_name' not listed yet (attempt ${attempt}/${max_attempts}); re-querying in 10s" >&2
+              sleep 10
+            fi
           done
 
-          rm -f "$page_file"
+          rm -f "$body" "$hdrs"
           if [ -z "$match" ]; then
             echo "Expected exactly one available artifact named ${artifact_name}." >&2
             exit 1
@@ -108,9 +163,21 @@ runs:
           printf '%s\n' "$match"
         }
 
-        read -r kernel_artifact_url kernel_artifact_sha256 < <(
-          resolve_artifact "${{ inputs.file_name }}-AnyKernel3"
-        )
+        # The kernel artifact is uploaded by this very job, and upload-artifact
+        # already returns its id, URL and sha256. Take those instead of listing
+        # the run's artifacts: one API request per build job becomes zero, which
+        # is what made a 522-job matrix trip the API at all.
+        kernel_artifact_url="${ARTIFACT_URL:-}"
+        kernel_artifact_sha256="${ARTIFACT_DIGEST:-}"
+        if [ -n "$kernel_artifact_sha256" ] && [ "${kernel_artifact_sha256#sha256:}" = "$kernel_artifact_sha256" ]; then
+          kernel_artifact_sha256="sha256:${kernel_artifact_sha256}"
+        fi
+        if [ -z "$kernel_artifact_url" ] || [ -z "$kernel_artifact_sha256" ]; then
+          echo "  upload-artifact returned no url/digest; falling back to the artifacts API" >&2
+          read -r kernel_artifact_url kernel_artifact_sha256 < <(
+            resolve_artifact "${{ inputs.file_name }}-AnyKernel3"
+          )
+        fi
         if [ "$NOMOUNT_ENABLED" = "true" ]; then
           read -r nomount_module_url nomount_module_sha256 < <(
             resolve_artifact "NoMount-Metamodule"
