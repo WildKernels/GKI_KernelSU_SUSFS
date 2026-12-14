@@ -1,0 +1,24 @@
+--- a/scripts/kallsyms.c
++++ b/scripts/kallsyms.c
+@@ -84,11 +84,12 @@
+ static unsigned char best_table[256][2];
+ static unsigned char best_table_len[256];
+ 
++static int ksu_susfs_symbol_hide;
+ 
+ static void usage(void)
+ {
+ 	fprintf(stderr, "Usage: kallsyms [--all-symbols] [--absolute-percpu] "
+-			"[--base-relative] in.map > out.S\n");
++			"[--base-relative] [--ksu-susfs-symbol-hide] in.map > out.S\n");
+ 	exit(1);
+ }
+ 
+@@ -1393,6 +1394,7 @@
+ 			{"all-symbols",     no_argument, &all_symbols,     1},
+ 			{"absolute-percpu", no_argument, &absolute_percpu, 1},
+ 			{"base-relative",   no_argument, &base_relative,   1},
++			{"ksu-susfs-symbol-hide",  no_argument, &ksu_susfs_symbol_hide,     1},
+ 			{},
+ 		};
+ 

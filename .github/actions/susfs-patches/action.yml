@@ -223,28 +223,47 @@ runs:
           # Deliberately no --forward (PR #342 uses --batch --forward here):
           # a reversed/already-applied hunk must fail loudly, not be skipped.
           if ! patch -p1 < 50_add_susfs_in_gki-${{ inputs.version }}.patch; then
-            # One reject is expected on 5.10/5.15 lts: those branches backported
-            # `if (error) goto out_path;` after vfs_getattr() in vfs_statx(),
-            # which this SUSFS hunk predates, so hunk #6 (the getname_flags +
-            # SUS_KSTAT rewrite) no longer matches. Reshape that one hunk, and
-            # only when the reject IS that hunk against THAT shape - a reject
-            # anywhere else, or this hunk against a tree that already carries
-            # the fix, still fails the step.
+            # Two rejects are expected, each handled only when the reject IS the
+            # hunk we know about against the tree shape we know about. Anything
+            # else - another file's reject, or the same hunk against a tree that
+            # already carries the fix - still fails the step.
+            fixed=""
+
+            # 5.10/5.15 lts backported `if (error) goto out_path;` after
+            # vfs_getattr() in vfs_statx(), which this SUSFS hunk predates, so
+            # hunk #6 (the getname_flags + SUS_KSTAT rewrite) no longer matches.
             if [ -f fs/stat.c.rej ] \
                && grep -q '^+orig_flow:' fs/stat.c.rej \
                && grep -qF 'error = user_path_at(dfd, filename, lookup_flags, &path);' fs/stat.c \
                && patch -p1 < "${{ github.workspace }}/.github/actions/susfs-patches/stat_vfs_statx_lts.patch"; then
               rm -f fs/stat.c.rej
-              leftovers="$(find . -name '*.rej')"
-              if [ -n "$leftovers" ]; then
-                echo "::error::unexpected patch rejects: ${leftovers}"
-                exit 1
-              fi
-              echo "fs/stat.c: vfs_statx() reshaped for the lts vfs_getattr() error check"
-            else
+              fixed="fs/stat.c: vfs_statx() reshaped for the lts vfs_getattr() error check"
+            fi
+
+            # 6.1.25 (android14-6.1-2023-10) predates --lto-clang in
+            # scripts/kallsyms.c: the usage() string has no such option and the
+            # getopt_long table has no such row, so the SUSFS hunks #1 and #4 -
+            # which anchor on both - reject. Reshape them for a tree without
+            # --lto-clang; the patch is written against that tree only.
+            if [ -f scripts/kallsyms.c.rej ] \
+               && grep -q 'ksu-susfs-symbol-hide' scripts/kallsyms.c.rej \
+               && ! grep -q 'lto-clang' scripts/kallsyms.c \
+               && patch -p1 < "${{ github.workspace }}/.github/actions/susfs-patches/scripts_kallsyms_no_lto_clang.patch"; then
+              rm -f scripts/kallsyms.c.rej
+              echo "scripts/kallsyms.c: reshaped for a tree that predates --lto-clang"
+              fixed="${fixed:+$fixed; }scripts/kallsyms.c"
+            fi
+
+            leftovers="$(find . -name '*.rej')"
+            if [ -z "$fixed" ]; then
               echo "::error::SUSFS patch rejects are not covered by any fix patch" >&2
               exit 1
             fi
+            if [ -n "$leftovers" ]; then
+              echo "::error::unexpected patch rejects: ${leftovers}" >&2
+              exit 1
+            fi
+            echo "SUSFS rejects resolved: ${fixed}"
           fi
         fi
 
