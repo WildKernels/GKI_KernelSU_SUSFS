@@ -9,9 +9,9 @@ lz4asm.support=1).  With the old +32 margin some pclusters decode to shifted
 data; on HyperOS 4 this corrupted a read-only library and made system_server
 crash during boot.
 
-Apply it unconditionally for all ABK kernel builds.  The macro lives in
+The kernel-fixes action handles both layouts.  The macro lives in
 fs/erofs/decompressor.c on older kernels and moved to include/linux/lz4.h on
-newer ones; handle both layouts idempotently.
+newer ones.  Backports may define it in both files.
 """
 from __future__ import annotations
 
@@ -20,13 +20,10 @@ import re
 import sys
 
 
-MARGIN_32_RE = re.compile(
-    r"(?m)^(#define[ \t]+LZ4_DECOMPRESS_INPLACE_MARGIN\(([A-Za-z_][A-Za-z0-9_]*)\)[ \t]+"
-    r"\(\(\(\2\)[ \t]*>>[ \t]*8\)[ \t]*\+[ \t]*)32(\)[ \t]*)$"
-)
-MARGIN_65_RE = re.compile(
-    r"(?m)^#define[ \t]+LZ4_DECOMPRESS_INPLACE_MARGIN\([A-Za-z_][A-Za-z0-9_]*\)[ \t]+"
-    r"\(\(\([A-Za-z_][A-Za-z0-9_]*\)[ \t]*>>[ \t]*8\)[ \t]*\+[ \t]*65\)[ \t]*$"
+DEFINITION_RE = re.compile(r"(?m)^[ \t]*#[ \t]*define[ \t]+LZ4_DECOMPRESS_INPLACE_MARGIN\b")
+MARGIN_RE = re.compile(
+    r"(?m)^([ \t]*#[ \t]*define[ \t]+LZ4_DECOMPRESS_INPLACE_MARGIN\(([A-Za-z_][A-Za-z0-9_]*)\)[ \t]+"
+    r"\(\(\(\2\)[ \t]*>>[ \t]*8\)[ \t]*\+[ \t]*)(?:32|65)(\)[ \t]*)$"
 )
 # Older kernels keep the macro in fs/erofs/decompressor.c; newer kernels moved
 # it to include/linux/lz4.h.
@@ -46,41 +43,40 @@ def main() -> int:
         print(f"::error::kernel source directory not found: {kernel_dir}", file=sys.stderr)
         return 1
 
-    found_macro = False
+    # A backported header can override the guarded fallback in decompressor.c.
+    # Validate all definitions before writing either file.
+    updates = {}
     for relative in TARGET_FILES:
         target = kernel_dir / relative
         if not target.is_file():
             continue
 
         text = target.read_text(encoding="utf-8")
-        if MARGIN_65_RE.search(text):
-            print(f"EROFS LZ4 in-place margin already 65: {target}")
-            return 0
-
-        if "LZ4_DECOMPRESS_INPLACE_MARGIN" in text:
-            found_macro = True
-
-        patched, count = MARGIN_32_RE.subn(r"\g<1>65\g<3>", text, count=1)
-        if count == 0:
+        definitions = len(DEFINITION_RE.findall(text))
+        if not definitions:
             continue
 
-        target.write_text(patched, encoding="utf-8")
-        print(f"raised EROFS LZ4 in-place decompression margin to 65: {target}")
-        return 0
+        patched, count = MARGIN_RE.subn(r"\g<1>65\g<3>", text)
+        if count != definitions:
+            print(f"::error::unsupported LZ4_DECOMPRESS_INPLACE_MARGIN definition in {target}", file=sys.stderr)
+            return 1
+        updates[target] = patched if patched != text else None
 
-    if not (kernel_dir / "fs/erofs/decompressor.c").is_file() and not found_macro:
+    if not updates:
         print(
-            f"::error::EROFS decompressor source not found under {kernel_dir} "
+            f"::error::no LZ4_DECOMPRESS_INPLACE_MARGIN definition found under {kernel_dir} "
             "(expected fs/erofs/decompressor.c or include/linux/lz4.h)",
             file=sys.stderr,
         )
-    else:
-        print(
-            "::error::expected LZ4_DECOMPRESS_INPLACE_MARGIN() definition with + 32 "
-            f"not found under {kernel_dir}",
-            file=sys.stderr,
-        )
-    return 1
+        return 1
+
+    for target, patched in updates.items():
+        if patched is None:
+            print(f"EROFS LZ4 in-place margin already 65: {target}")
+            continue
+        target.write_text(patched, encoding="utf-8")
+        print(f"raised EROFS LZ4 in-place decompression margin to 65: {target}")
+    return 0
 
 
 if __name__ == "__main__":
