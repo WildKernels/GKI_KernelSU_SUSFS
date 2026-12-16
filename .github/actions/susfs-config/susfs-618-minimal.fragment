@@ -3,10 +3,14 @@
 # remaining set is safe. Everything below is applied after
 # enable-susfs-kernel-configs.fragment, which enables the full set - appending
 # a symbol again replaces its value, so these are the switches under test.
+#
+# CONFIG_KSU_SUSFS_ENABLE_LOG stays on (it is not a hiding feature): the 6.12
+# fs/susfs.c only defines SUSFS_LOGI/SUSFS_LOGE in the #else of
+# CONFIG_KSU_SUSFS_ENABLE_LOG, never SUSFS_LOGI_RL/SUSFS_LOGE_RL, so turning it
+# off is an undeclared-function error in the SUSFS code itself.
 CONFIG_KSU_SUSFS_SUS_PATH=n
 CONFIG_KSU_SUSFS_SUS_MOUNT=n
 CONFIG_KSU_SUSFS_SUS_KSTAT=n
-CONFIG_KSU_SUSFS_ENABLE_LOG=n
 CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=n
 CONFIG_KSU_SUSFS_SUS_MAP=n
 CONFIG_KSU_SUSFS_OPEN_REDIRECT=n
