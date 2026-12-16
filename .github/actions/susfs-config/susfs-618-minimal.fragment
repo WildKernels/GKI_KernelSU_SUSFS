@@ -1,0 +1,12 @@
+# 6.18 SUSFS bootloop triage: stay on the features whose 6.12 hunks apply
+# clean on 6.18 and turn the rest off so one boot can tell us whether the
+# remaining set is safe. Everything below is applied after
+# enable-susfs-kernel-configs.fragment, which enables the full set - appending
+# a symbol again replaces its value, so these are the switches under test.
+CONFIG_KSU_SUSFS_SUS_PATH=n
+CONFIG_KSU_SUSFS_SUS_MOUNT=n
+CONFIG_KSU_SUSFS_SUS_KSTAT=n
+CONFIG_KSU_SUSFS_ENABLE_LOG=n
+CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=n
+CONFIG_KSU_SUSFS_SUS_MAP=n
+CONFIG_KSU_SUSFS_OPEN_REDIRECT=n

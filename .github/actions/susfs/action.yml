@@ -194,6 +194,8 @@ runs:
     - name: Enable SUSFS Kernel Configs
       if: inputs.enabled == 'true'
       uses: ./.github/actions/susfs-config
+      with:
+        version: ${{ inputs.version }}
 
     - name: Apply SUSFS Patches
       if: inputs.enabled == 'true'
