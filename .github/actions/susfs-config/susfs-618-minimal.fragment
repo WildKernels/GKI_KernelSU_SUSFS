@@ -8,7 +8,8 @@
 # fs/susfs.c only defines SUSFS_LOGI/SUSFS_LOGE in the #else of
 # CONFIG_KSU_SUSFS_ENABLE_LOG, never SUSFS_LOGI_RL/SUSFS_LOGE_RL, so turning it
 # off is an undeclared-function error in the SUSFS code itself.
-CONFIG_KSU_SUSFS_SUS_PATH=n
+# Step 2: SUS_PATH back on - step 1 (SPOOF_UNAME +
+# SPOOF_CMDLINE_OR_BOOTCONFIG + PRIORITY_UID_FILTER only) booted clean.
 CONFIG_KSU_SUSFS_SUS_MOUNT=n
 CONFIG_KSU_SUSFS_SUS_KSTAT=n
 CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=n
