@@ -150,6 +150,11 @@ runs:
           if grep -q 'INIT_LIST_HEAD(&mnt->mnt_umounting);' fs/namespace.c; then
             patch -p1 < "$fixdir/6.18_fix_api_deltas.patch"
           fi
+
+          # 6.18 renumbered LOOKUP_* to BIT(n), so susfs_def.h's private
+          # ND_FLAGS_LOOKUP_LAST (0x2000000) collides with
+          # LOOKUP_NO_MAGICLINKS (BIT(25)) and breaks procfs magic links.
+          patch -p1 < "$fixdir/6.18_fix_nd_flags.patch"
         else
           patch -p1 < 50_add_susfs_in_gki-${{ inputs.version }}.patch
         fi
