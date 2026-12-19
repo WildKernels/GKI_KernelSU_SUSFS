@@ -8,6 +8,5 @@
 # fs/susfs.c only defines SUSFS_LOGI/SUSFS_LOGE in the #else of
 # CONFIG_KSU_SUSFS_ENABLE_LOG, never SUSFS_LOGI_RL/SUSFS_LOGE_RL, so turning it
 # off is an undeclared-function error in the SUSFS code itself.
-# Step 5: SUS_MAP back on - step 4 (+ SUS_KSTAT) booted clean.
+# Step 6: OPEN_REDIRECT back on - step 5 (+ SUS_MAP) build. HIDE off.
 CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=n
-CONFIG_KSU_SUSFS_OPEN_REDIRECT=n
