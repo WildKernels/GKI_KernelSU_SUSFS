@@ -8,9 +8,8 @@
 # fs/susfs.c only defines SUSFS_LOGI/SUSFS_LOGE in the #else of
 # CONFIG_KSU_SUSFS_ENABLE_LOG, never SUSFS_LOGI_RL/SUSFS_LOGE_RL, so turning it
 # off is an undeclared-function error in the SUSFS code itself.
-# Step 3: SUS_MOUNT back on - step 2 (step 1 + SUS_PATH) booted clean once
-# ND_FLAGS_LOOKUP_LAST was moved off LOOKUP_NO_MAGICLINKS (0x800).
-CONFIG_KSU_SUSFS_SUS_KSTAT=n
+# Step 4: SUS_KSTAT back on - step 3 (step 1 + SUS_PATH + SUS_MOUNT) booted
+# clean.
 CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=n
 CONFIG_KSU_SUSFS_SUS_MAP=n
 CONFIG_KSU_SUSFS_OPEN_REDIRECT=n
