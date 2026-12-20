@@ -2,7 +2,7 @@ name: 'Enable SUSFS Kernel Configs'
 description: 'Enable SUSFS-related kernel configuration options'
 inputs:
   version:
-    description: 'Kernel config version (e.g. android15-6.6). android17-6.18 gets the minimal SUSFS feature set.'
+    description: 'Kernel config version (e.g. android15-6.6, android17-6.18).'
     required: false
     default: ''
 
@@ -16,11 +16,3 @@ runs:
         python3 "${{ github.workspace }}/.github/scripts/append_fragment.py" \
           "${{ github.workspace }}/.github/actions/susfs-config/enable-susfs-kernel-configs.fragment" \
           --dest wild_defconfig.fragment --label enable-susfs-kernel-configs
-        if [ "${{ inputs.version }}" = "android17-6.18" ]; then
-          # 6.18 bootloop triage: only PRIORITY_UID_FILTER, SPOOF_UNAME and
-          # SPOOF_CMDLINE_OR_BOOTCONFIG stay on; the rest are forced off on top
-          # of the fragment above (append replaces a symbol already present).
-          python3 "${{ github.workspace }}/.github/scripts/append_fragment.py" \
-            "${{ github.workspace }}/.github/actions/susfs-config/susfs-618-minimal.fragment" \
-            --dest wild_defconfig.fragment --label susfs-618-minimal
-        fi
