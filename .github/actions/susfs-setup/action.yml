@@ -57,24 +57,23 @@ runs:
         # Pershoot's KernelSU-Next (dev-susfs fork) SUSFS fixes. Other flavors use
         # the simonpunk checkout as-is.
         #
-        # Two specific commits, in order (verified clean by rehearsal):
-        #   6387756 fs/susfs: Allow core to be built with no features
-        #   161c058 fs/susfs: Implement SuSFS and Toolkit coexistence
-        #     -> cherry-picked for ALL families: they touch only
-        #        kernel_patches/fs/susfs.c and apply cleanly on 6.1, 6.6
-        #        and 6.12 (tested per-branch).
-        #   (35b2a01, the SELinux time side-channel 50_add rewrite, was
-        #        REMOVED per owner decision - it conflicted on every branch
-        #        and its file-overwrite workaround is no longer wanted.)
+        # Pinned commits from pershoot/susfs4ksu gki-android14-6.1-dev, in order:
+        #   c295ff2 fs/susfs: Allow core to be built with no features
+        #   08cbf19 fs/susfs: Implement SuSFS and Toolkit coexistence
+        #   2e6b993 fs/susfs: Enhance priority UID filter
+        # They touch only kernel_patches/fs/susfs.c and were verified clean on
+        # 5.10, 5.15, 6.1, 6.6 and 6.12. The SELinux time side-channel commit
+        # (11a9891) also rewrites the version-specific 50_add patch, conflicts on
+        # every family except 6.1, and is intentionally not picked.
         # Fail-loud: a failed pick must kill the job, never march on with a
-        # half-merged tree.
-        # The local 6.18 tree is not a git checkout and its fs/susfs.c already
-        # carries these two fixes (branched from the 6.12 tip, which is later
-        # than both), so the picks only run for real clones.
-        if [ "${{ inputs.root_flavor }}" = "next" ] && [ "${{ inputs.version }}" != "android17-6.18" ]; then
+        # half-merged tree. 6.18 builds clone the 6.12 branch, so it takes the
+        # same three picks.
+        if [ "${{ inputs.root_flavor }}" = "next" ]; then
           git fetch https://gitlab.com/pershoot/susfs4ksu.git \
-            6387756d64b3ab9ececefc4523627a9ee05a7519 \
-            161c058fed5544a6573d87124f346dadd5c4962d
-          git cherry-pick 6387756d64b3ab9ececefc4523627a9ee05a7519
-          git cherry-pick 161c058fed5544a6573d87124f346dadd5c4962d
+            c295ff24c3108934d1ed800510d62a8724ee2925 \
+            08cbf196246bfec6844beaaf89073a5b49df2895 \
+            2e6b9936e3ab100c21b76f708f1076f95112836e
+          git cherry-pick c295ff24c3108934d1ed800510d62a8724ee2925
+          git cherry-pick 08cbf196246bfec6844beaaf89073a5b49df2895
+          git cherry-pick 2e6b9936e3ab100c21b76f708f1076f95112836e
         fi
