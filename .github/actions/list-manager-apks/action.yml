@@ -52,9 +52,17 @@ runs:
                 echo "$OWNER|$REPO|$NAME" >> "$MANIFEST"
               done
             else
-              AJSON=$(curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors \
-                -H "Authorization: Bearer ${GH_TOKEN}" \
-                "https://api.github.com/repos/${OWNER}/${REPO}/actions/runs/${RUN_ID}/artifacts")
+              AJSON='{"artifacts":[]}'
+              PAGE=1
+              while :; do
+                PJSON=$(curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors \
+                  -H "Authorization: Bearer ${GH_TOKEN}" \
+                  "https://api.github.com/repos/${OWNER}/${REPO}/actions/runs/${RUN_ID}/artifacts?per_page=100&page=${PAGE}")
+                AJSON=$(jq -cs '.[0].artifacts += (.[1].artifacts // []) | .[0]' <(printf '%s' "$AJSON") <(printf '%s' "$PJSON"))
+                PCOUNT=$(echo "$PJSON" | jq '(.artifacts | length) // 0')
+                [ "$PCOUNT" -lt 100 ] && break
+                PAGE=$((PAGE + 1))
+              done
               if [ -z "$WANT" ]; then
                 ART_IDS=$(echo "$AJSON" | jq -r '.artifacts[] | "\(.id) \(.name)"')
               else
