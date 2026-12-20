@@ -1,0 +1,20 @@
+# 6.18_fix_rej_link-vmlinux.sh.patch
+# scripts/link-vmlinux.sh — 1 hunk(s), every location the 6.12 SUSFS patch rejects
+# apply in kernel/common after 50_add_susfs_in_gki-android16-6.12.patch:
+#   patch -p1 < 6.18_fix_rej_link-vmlinux.sh.patch
+
+diff --git a/scripts/link-vmlinux.sh b/scripts/link-vmlinux.sh
+--- a/scripts/link-vmlinux.sh
++++ b/scripts/link-vmlinux.sh
+@@ -114,6 +114,11 @@
+ 		kallsymopt="${kallsymopt} --all-symbols"
+ 	fi
+ 
++	if is_enabled CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS; then
++		kallsymopt="${kallsymopt} --ksu-susfs-symbol-hide"
++	fi
++
++
+ 	info KSYMS "${2}.S"
+ 	scripts/kallsyms ${kallsymopt} "${1}" > "${2}.S"
+ 

@@ -1,0 +1,24 @@
+# 6.18_fix_nd_flags.patch
+# include/linux/susfs_def.h — 6.18 renumbered the LOOKUP_* path-walk flags to
+# BIT(n), so SUSFS's private nd->flags marker 0x2000000 now collides with
+# LOOKUP_NO_MAGICLINKS (include/linux/namei.h: BIT(25)). On 6.12 the flags stop
+# at 0x400000 (bit 22), which is why upstream could use bit 25. Setting it in
+# walk_component() makes nd_jump_link() return -ELOOP, breaking procfs magic
+# links (/proc/<pid>/{fd/*,root,cwd,exe}, /proc/<pid>/ns/*) for every walk whose
+# last-component fast lookup missed. Move the marker to BIT(11) (0x800), unused
+# in 6.18 (used: 0-10, 16-19, 24-28).
+# apply in kernel/common after 50_add_susfs_in_gki-android16-6.12.patch:
+#   patch -p1 < 6.18_fix_nd_flags.patch
+
+diff --git a/include/linux/susfs_def.h b/include/linux/susfs_def.h
+--- a/include/linux/susfs_def.h
++++ b/include/linux/susfs_def.h
+@@ -83,7 +83,7 @@
+ 
+ #define ND_STATE_LOOKUP_LAST 32
+ #define ND_STATE_OPEN_LAST 64
+-#define ND_FLAGS_LOOKUP_LAST 0x2000000
++#define ND_FLAGS_LOOKUP_LAST 0x800
+ 
+ #define STATX_SUS_KSTAT 0x10000000U
+ #define STATX_SUS_KSTAT_FUSE 0x20000000U

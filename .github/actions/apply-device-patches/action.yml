@@ -188,3 +188,42 @@ runs:
       run: |
         SYMBOL_LIST=android/abi_gki_aarch64_xiaomi
         echo "device_find_any_child" >> $SYMBOL_LIST
+
+    # The ROM's /system_dlkm modules are signed by the key that lives in the
+    # same ROM's boot.img and some of their exports carry KSYM_FLAG_PROTECTED
+    # (bt_sock_alloc in bluetooth.ko, all seven mii exports).  Without that key
+    # the kernel sees them as unverified and refuses the imports with EACCES,
+    # which is what blocked hidp, rfcomm, usbnet, r8152, virtio_pci, 9pnet_fd,
+    # l2tp_ppp and mac802154 on 6.18 while stock loaded them.
+    #
+    # The key is generated per ROM build, so this certificate only matches the
+    # ROM it was carved from (Nothing Phone 2a, Pacman C5.0-261112-1938, serial
+    # 3087B9A4...).  A different device or ROM needs its own certificate here,
+    # and 6.18 keeps the GKI protected lists (build.yml skips their removal for
+    # this family), so an unverified module is refused exactly as stock refuses
+    # it.
+    - name: Verify the Nothing Phone 2a stock modules on 6.18
+      if: inputs.version == 'android17-6.18'
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: |
+        set -euo pipefail
+        src=".github/certs/nothing-pacman-C5.0-261112-1938-modsign.pem"
+        if [ ! -f "$src" ]; then
+          echo "ERROR: certificate not found: $src" >&2
+          exit 1
+        fi
+        name="$(basename "$src")"
+        dst="kernel/common/certs/$name"
+        install -D -m 0644 "$src" "$dst"
+        frag="$(mktemp)"
+        {
+          echo "CONFIG_SYSTEM_TRUSTED_KEYRING=y"
+          printf 'CONFIG_SYSTEM_TRUSTED_KEYS="certs/%s"\n' "$name"
+        } > "$frag"
+        (
+          cd kernel/common
+          python3 "${{ github.workspace }}/.github/scripts/append_fragment.py" \
+            "$frag" --dest wild_defconfig.fragment --label stock-module-key
+        )
+        echo "stock-module-key: installed $dst ($(sha256sum "$dst" | cut -c1-16))"
