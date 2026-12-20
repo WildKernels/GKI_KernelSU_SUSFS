@@ -77,6 +77,32 @@ runs:
           patch -p1 < 002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch
         fi
 
+    - name: Keep stock anon dev numbering
+      # DroidSpaces enables DEVTMPFS/POSIX_MQUEUE on trees whose stock config
+      # lacks them; each new pseudo fs mounted at boot takes a low anon dev
+      # minor and shifts every fs after it (e.g. /proc 0:21 -> 0:22), which
+      # breaks Play Integrity. The patch gives flagged filesystems a minor in
+      # the high 2048-4095 range so everything else keeps its stock number.
+      shell: bash
+      working-directory: ${{ github.workspace }}/kernel/common
+      run: |
+        set -euo pipefail
+        PATCH="${{ github.workspace }}/kernel_patches/common/droidspaces/fix_anon_dev_order_${{ inputs.kernel_version }}.patch"
+        if [ ! -f "$PATCH" ]; then
+          echo "[-] no anon-dev-order patch for kernel ${{ inputs.kernel_version }}; skipping"
+          exit 0
+        fi
+        echo "Keeping stock anon dev numbering"
+        patch -p1 --forward < "$PATCH"
+        # Only what Droidspaces adds moves: a filesystem stock already has keeps its number
+        defcfg="arch/arm64/configs/gki_defconfig"
+        if grep -qx 'CONFIG_POSIX_MQUEUE=y' "$defcfg"; then
+          sed -i 's/FS_USERNS_MOUNT | FS_ANON_DEV_HIGH,/FS_USERNS_MOUNT,/' ipc/mqueue.c
+        fi
+        if grep -qx 'CONFIG_DEVTMPFS=y' "$defcfg"; then
+          sed -i '/^\t\.fs_flags = FS_ANON_DEV_HIGH,$/d' drivers/base/devtmpfs.c
+        fi
+
     - name: Export IPC symbols for module linkage
       if: inputs.version == 'android16-6.12' || inputs.version == 'android17-6.18'
       shell: bash
