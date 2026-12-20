@@ -89,11 +89,13 @@ runs:
         # Backoff graduates 15s/30s/60s/120s/240s so a genuinely bad serving
         # window gets spaced-out retries rather than rapid-fire reruns.
         MAX_RETRIES=5
-        # Sync wall clock, 20m on every attempt. The first is a cold clone of
-        # every project; the retries are not reliably cheaper either - a retry
-        # that lands mid-serving-window still has to fetch the same manifests,
-        # and 15m cut those short.
-        SYNC_TIMEOUTS=("20m" "20m" "20m" "20m" "20m")
+        # Sync wall clock. The first attempt is a cold clone of every project
+        # and is the one that has to survive a slow branch: 6.18.20 (2026-04)
+        # measures 839s and 1078s across runs while 6.18.32/39/lts finish in
+        # ~270-290s on the same runner, so a 20m ceiling was within two minutes
+        # of killing a healthy sync and restarting it from scratch. Retries keep
+        # 20m - they are warm-ish and should never need more.
+        SYNC_TIMEOUTS=("30m" "20m" "20m" "20m" "20m")
         RETRY_DELAYS=(15 30 60 120 240)
         # --jobs-checkout is the local-work knob (git checkout), so cores are the
         # right input; -j above stays network concurrency. Every GitHub-hosted

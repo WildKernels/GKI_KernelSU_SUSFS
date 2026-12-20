@@ -1,5 +1,10 @@
 name: 'Enable SUSFS Kernel Configs'
 description: 'Enable SUSFS-related kernel configuration options'
+inputs:
+  version:
+    description: 'Kernel config version (e.g. android15-6.6, android17-6.18).'
+    required: false
+    default: ''
 
 runs:
   using: "composite"

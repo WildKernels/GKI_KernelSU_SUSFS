@@ -1,0 +1,24 @@
+# 6.18 dropped Google's page-size-compat "fixup VMA" mechanism:
+#   - include/linux/page_size_compat.h lost __VM_NO_COMPAT (vm flag bit 58),
+#     __MAP_NO_COMPAT and the extern void __fold_filemap_fixup_entry().
+#   - stock show_map_vma() no longer skips a standalone fixup VMA or folds it
+#     into its parent; it goes straight from "end = VMA_PAD_START(vma);" to
+#     show_vma_header_prefix().
+# The SUSFS 6.12 patch copies that 6.12 handling into its OPEN_REDIRECT spoof
+# branch, so on 6.18 the two statements reference identifiers that no longer
+# exist. The 6.18 shape of the branch is the same code without them.
+
+--- a/fs/proc/task_mmu.c
++++ b/fs/proc/task_mmu.c
+@@ -565,11 +565,6 @@
+ 				pgoff = ((loff_t)vma->vm_pgoff) << PAGE_SHIFT;
+ 				start = vma->vm_start;
+ 				end = VMA_PAD_START(vma);
+-				if (flags & __VM_NO_COMPAT) {
+-					srcu_read_unlock(&susfs_srcu_open_redirect, srcu_idx);
+-					return;
+-				}
+-				__fold_filemap_fixup_entry(&((struct proc_maps_private *)m->private)->iter, &end);
+ 				show_vma_header_prefix(m, start, end, flags, pgoff, dev, ino);
+ 				seq_pad(m, ' ');
+ 				if (spoofed_redirected_name)

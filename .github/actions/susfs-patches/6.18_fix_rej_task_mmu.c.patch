@@ -1,0 +1,26 @@
+# 6.18.32 (2026-09) rejects the two SUS_MAP hunks of show_smaps_rollup():
+#   Hunk #5 FAILED at 1667 / Hunk #6 FAILED at 1679
+# That sublevel splits 6.12's single "Case 4" block into "Case 1 and 2"
+# followed by "Case 4", so the 6.12 pre-image no longer matches and both the
+# __VM_NO_COMPAT-style guard and its bypass_orig_flow label are lost with it.
+#
+# Same intent, expressed in the 6.32 layout: after the re-lock fetches the next
+# VMA (and Case 3 has broken out if there is none), skip a sus-mapped VMA and
+# advance last_vma_end, which is what 6.12's goto bypass_orig_flow did.
+
+--- a/fs/proc/task_mmu.c
++++ b/fs/proc/task_mmu.c
+@@ -1658,6 +1658,13 @@
+ 			if (!vma)
+ 				break;
+ 
++#ifdef CONFIG_KSU_SUSFS_SUS_MAP
++			if (vma->vm_file && SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file))) {
++				last_vma_end = vma->vm_end;
++				continue;
++			}
++#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
++
+ 			/* Case 1 and 2 above */
+ 			if (vma->vm_start >= last_vma_end) {
+ 				smap_gather_stats(priv, vma, &mss, 0);

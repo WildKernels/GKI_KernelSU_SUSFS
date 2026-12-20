@@ -1,0 +1,329 @@
+--- a/fs/namespace.c
++++ b/fs/namespace.c
+@@ -334,6 +334,12 @@
+ #endif
+ }
+ 
++#ifdef CONFIG_KSU_SUSFS
++int susfs_get_non_sus_mnt_id_from_mnt(struct mount *orig_mnt);
++u64 susfs_get_non_sus_mnt_id_unique_from_mnt(struct mount *orig_mnt);
++struct vfsmount *susfs_get_non_sus_vfsmnt_from_vfsmnt(struct vfsmount *vfsmnt);
++#endif // #ifdef CONFIG_KSU_SUSFS
++
+ #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+ /* A copy of alloc_vfsmnt() but allocates the fake mnt_id for mounts
+  * that are unshared by ksu process
+@@ -374,10 +380,9 @@
+ 		INIT_LIST_HEAD(&mnt->mnt_list);
+ 		INIT_LIST_HEAD(&mnt->mnt_expire);
+ 		INIT_LIST_HEAD(&mnt->mnt_share);
+-		INIT_LIST_HEAD(&mnt->mnt_slave_list);
+-		INIT_LIST_HEAD(&mnt->mnt_slave);
++		INIT_HLIST_HEAD(&mnt->mnt_slave_list);
++		INIT_HLIST_NODE(&mnt->mnt_slave);
+ 		INIT_HLIST_NODE(&mnt->mnt_mp_list);
+-		INIT_LIST_HEAD(&mnt->mnt_umounting);
+ 		INIT_HLIST_HEAD(&mnt->mnt_stuck_children);
+ 		RB_CLEAR_NODE(&mnt->mnt_node);
+ 		mnt->mnt.mnt_idmap = &nop_mnt_idmap;
+@@ -437,10 +442,9 @@
+ 		INIT_LIST_HEAD(&mnt->mnt_list);
+ 		INIT_LIST_HEAD(&mnt->mnt_expire);
+ 		INIT_LIST_HEAD(&mnt->mnt_share);
+-		INIT_LIST_HEAD(&mnt->mnt_slave_list);
+-		INIT_LIST_HEAD(&mnt->mnt_slave);
++		INIT_HLIST_HEAD(&mnt->mnt_slave_list);
++		INIT_HLIST_NODE(&mnt->mnt_slave);
+ 		INIT_HLIST_NODE(&mnt->mnt_mp_list);
+-		INIT_LIST_HEAD(&mnt->mnt_umounting);
+ 		INIT_HLIST_HEAD(&mnt->mnt_stuck_children);
+ 		RB_CLEAR_NODE(&mnt->mnt_node);
+ 		mnt->mnt.mnt_idmap = &nop_mnt_idmap;
+--- a/security/selinux/hooks.c
++++ b/security/selinux/hooks.c
+@@ -6951,17 +6951,17 @@
+ 	if (attr)
+ 		return selinux_lsm_setattr(attr, value, size);
+ 	return -EINVAL;
+ }
+ 
+ #ifdef CONFIG_KSU_SUSFS
+ static int susfs_selinux_lsm_setattr(u64 attr, void *value, size_t size)
+ {
+-	struct task_security_struct *tsec;
++	struct cred_security_struct *tsec;
+ 	struct cred *new;
+ 	u32 mysid = current_sid(), sid = 0, ptsid;
+ 	int error;
+ 	char *str = value;
+ 
+ 	/*
+ 	 * Basic control over ability to set these attributes at all.
+ 	 */
+--- a/fs/statfs.c
++++ b/fs/statfs.c
+@@ -81,12 +81,16 @@
+ 	return retval;
+ }
+ 
+ #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
++int statfs_by_dentry_wrapper(struct dentry *dentry, struct kstatfs *buf);
++
+ int statfs_by_dentry_wrapper(struct dentry *dentry, struct kstatfs *buf){
+ 	return statfs_by_dentry(dentry, buf);
+ }
+ 
++int calculate_f_flags_wrapper(struct vfsmount *mnt);
++
+ int calculate_f_flags_wrapper(struct vfsmount *mnt)
+ {
+ 	return calculate_f_flags(mnt);
+ }
+--- a/fs/susfs.c
++++ b/fs/susfs.c
+@@ -55,8 +55,10 @@
+ 	struct hlist_node                       node;
+ 	u32                                     type_value;
+ };
+ 
++int susfs_add_sus_type(const char *secctx, u32 type_value);
++
+ int susfs_add_sus_type(const char *secctx, u32 type_value) {
+ 	struct st_susfs_sus_type_hlist *new_entry, *tmp_entry;
+ 	struct hlist_node *tmp_hlist_node;
+ 	int err = 0;
+@@ -85,8 +87,10 @@
+ 	mutex_unlock(&susfs_mutex_lock_sus_type);
+ 	return err;
+ }
+ 
++bool susfs_is_sus_type_rcu(u32 type_value);
++
+ bool susfs_is_sus_type_rcu(u32 type_value) {
+ 	struct st_susfs_sus_type_hlist *entry = NULL;
+ 
+ 	hash_for_each_possible_rcu(SUS_TYPE_HLIST, entry, node, type_value) {
+@@ -117,8 +121,10 @@
+ 
+ 	return h;
+ }
+ 
++int susfs_add_sus_avd_allowed_by_type(u32 s_type, u32 t_type, u32 c_type, u32 orig_avd_allowed);
++
+ int susfs_add_sus_avd_allowed_by_type(u32 s_type, u32 t_type, u32 c_type, u32 orig_avd_allowed)
+ {
+ 	struct susfs_sus_av_rule *entry, *tmp_entry;
+ 	struct hlist_node *tmp_hlist_node;
+@@ -157,8 +163,10 @@
+ 	return err;
+ }
+ 
+ /* callers must be within RCU read-side critical section. */
++void susfs_spoof_avd_allowed_rcu(u32 s_type, u32 t_type, u32 c_type, u32 *avd_allowed);
++
+ void susfs_spoof_avd_allowed_rcu(u32 s_type, u32 t_type, u32 c_type, u32 *avd_allowed)
+ {
+ 	struct susfs_sus_av_rule *entry;
+ 	u32 key = susfs_av_rule_hash(s_type, t_type, c_type);
+@@ -359,8 +367,10 @@
+ 
+ 
+ bool susfs_is_uid_allowed_for_sus_path(uid_t uid);
+ 
++bool susfs_is_inode_sus_path(struct inode *inode);
++
+ __attribute__((hot)) bool susfs_is_inode_sus_path(struct inode *inode)
+ {
+ 	uid_t uid = current_uid().val % 100000;
+ 	struct fuse_inode *fi = NULL;
+@@ -803,8 +813,10 @@
+ /*
+  * Lockless lookup for the sus_path hiding path.
+  * Returns true if the uid is denied to see the added sus paths by the sus path uid filter.
+  */
++bool susfs_is_uid_allowed_for_sus_path(uid_t uid);
++
+ bool susfs_is_uid_allowed_for_sus_path(uid_t uid) {
+ 	struct susfs_sus_path_uid_filter_bitmap *bitmap;
+ 
+ 	if (uid >= 90000)
+@@ -1105,8 +1117,10 @@
+ 	}
+ 	SUSFS_LOGI("CMD_SUSFS_UPDATE_SUS_KSTAT -> ret: %d\n", info.err);
+ }
+ 
++bool susfs_is_inode_sus_kstat(struct inode *inode, bool *out_is_fuse);
++
+ __attribute__((hot)) bool susfs_is_inode_sus_kstat(struct inode *inode, bool *out_is_fuse) {
+ 	struct fuse_inode *fi = NULL;
+ 
+ 	if (!inode)
+@@ -1131,8 +1145,10 @@
+ 		return true;
+ 	return false;
+ }
+ 
++void susfs_sus_kstat_spoof_generic_fillattr(struct inode *inode, struct kstat *stat, u32 result_mask);
++
+ void susfs_sus_kstat_spoof_generic_fillattr(struct inode *inode, struct kstat *stat, u32 result_mask)
+ {
+ 	struct st_susfs_sus_kstat_hlist *entry = NULL;
+ 	struct fuse_inode *fi = NULL;
+@@ -1196,8 +1212,10 @@
+ 	}
+ 	rcu_read_unlock();
+ }
+ 
++void susfs_sus_kstat_spoof_show_map_vma(struct inode *inode, dev_t *out_dev, unsigned long *out_ino);
++
+ void susfs_sus_kstat_spoof_show_map_vma(struct inode *inode, dev_t *out_dev, unsigned long *out_ino) {
+ 	struct st_susfs_sus_kstat_hlist *entry = NULL;
+ 	struct fuse_inode *fi = NULL;
+ 	unsigned long target_ino = 0;
+@@ -1239,8 +1257,10 @@
+ 	}
+ 	rcu_read_unlock();
+ }
+ 
++int susfs_sus_kstat_spoof_vfs_statfs(struct inode *inode, struct kstatfs *buf, bool *is_fuse);
++
+ int susfs_sus_kstat_spoof_vfs_statfs(struct inode *inode, struct kstatfs *buf, bool *is_fuse) {
+ 	struct st_susfs_sus_kstat_hlist *entry = NULL;
+ 	struct inode *target_inode = inode;
+ 
+@@ -1260,8 +1280,10 @@
+ 	rcu_read_unlock();
+ 	return -EINVAL;
+ }
+ 
++void susfs_sus_kstat_spoof_inotify_fdinfo(unsigned long *out_target_ino, dev_t *out_target_dev);
++
+ void susfs_sus_kstat_spoof_inotify_fdinfo(unsigned long *out_target_ino, dev_t *out_target_dev) {
+ 	struct st_susfs_sus_kstat_hlist *entry = NULL;
+ 
+ 	rcu_read_lock();
+@@ -1277,8 +1299,10 @@
+ 	}
+ 	rcu_read_unlock();
+ }
+ 
++void susfs_sus_kstat_spoof_proc_fd_seq_show(int *out_target_mnt_id, unsigned long *out_target_ino, dev_t target_dev);
++
+ void susfs_sus_kstat_spoof_proc_fd_seq_show(int *out_target_mnt_id, unsigned long *out_target_ino, dev_t target_dev) {
+ 	struct st_susfs_sus_kstat_hlist *entry = NULL;
+ 
+ 	rcu_read_lock();
+@@ -1438,8 +1462,10 @@
+ 		kfree(info);
+ 	}
+ }
+ 
++void susfs_spoof_cmdline_or_bootconfig(struct seq_file *m);
++
+ void susfs_spoof_cmdline_or_bootconfig(struct seq_file *m) {
+ 	unsigned seq;
+ 	char *buf = (char *)kmalloc(SUSFS_FAKE_CMDLINE_OR_BOOTCONFIG_SIZE, GFP_KERNEL);
+ 
+@@ -1620,8 +1646,10 @@
+ 	}
+ 	SUSFS_LOGI("CMD_SUSFS_ADD_OPEN_REDIRECT -> ret: %d\n", info.err);
+ }
+ 
++struct filename *susfs_open_redirect_spoof_do_sys_openat(struct inode *inode);
++
+ struct filename *susfs_open_redirect_spoof_do_sys_openat(struct inode *inode) {
+ 	struct st_susfs_open_redirect_hlist *entry = NULL;
+ 	struct filename *new_filename = NULL;
+ 	int srcu_idx = srcu_read_lock(&susfs_srcu_open_redirect);
+@@ -1665,8 +1693,10 @@
+ 	srcu_read_unlock(&susfs_srcu_open_redirect, srcu_idx);
+ 	return new_filename;
+ }
+ 
++int susfs_open_redirect_spoof_vfs_readlink(struct inode *inode, char __user *buffer, int buflen);
++
+ int susfs_open_redirect_spoof_vfs_readlink(struct inode *inode, char __user *buffer, int buflen) {
+ 	struct st_susfs_open_redirect_hlist *entry = NULL;
+ 	int srcu_idx = srcu_read_lock(&susfs_srcu_open_redirect);
+ 
+@@ -1693,8 +1723,10 @@
+ 	srcu_read_unlock(&susfs_srcu_open_redirect, srcu_idx);
+ 	return -ENOENT;
+ }
+ 
++int susfs_open_redirect_spoof_do_proc_readlink(struct inode *inode, char *tmp_buf, int buflen);
++
+ int susfs_open_redirect_spoof_do_proc_readlink(struct inode *inode, char *tmp_buf, int buflen) {
+ 	struct st_susfs_open_redirect_hlist *entry = NULL;
+ 	int srcu_idx = srcu_read_lock(&susfs_srcu_open_redirect);
+ 
+@@ -1718,8 +1750,10 @@
+ 	return -ENOENT;
+ }
+ 
+ /* callers must hold and release the "susfs_srcu_open_redirect" lock themselves. */
++int susfs_open_redirect_spoof_show_map_vma_srcu(struct inode *inode, unsigned long *out_ino, dev_t *out_dev, char **out_spoofed_name);
++
+ int susfs_open_redirect_spoof_show_map_vma_srcu(struct inode *inode, unsigned long *out_ino, dev_t *out_dev, char **out_spoofed_name) {
+ 	struct st_susfs_open_redirect_hlist *entry = NULL;
+ 
+ 	if (!out_spoofed_name || *out_spoofed_name != NULL) {
+@@ -2184,8 +2218,10 @@
+ /*
+  * Lockless lookup for the getpriority/setpriority syscall path.
+  * Returns true if the uid is hidden by the priority uid filter.
+  */
++bool susfs_is_priority_uid_filtered(uid_t uid);
++
+ bool susfs_is_priority_uid_filtered(uid_t uid) {
+ 	struct susfs_priority_uid_filter_bitmap *bitmap;
+ 
+ 	uid_t app_id = uid % 100000;
+--- a/security/selinux/ss/services.c
++++ b/security/selinux/ss/services.c
+@@ -4147,35 +4147,45 @@
+ 	kfree(str);
+ 	return rc;
+ }
+ 
++int susfs_security_context_to_sid(const char *scontext, u32 scontext_len, u32 *sid, gfp_t gfp);
++
+ int susfs_security_context_to_sid(const char *scontext, u32 scontext_len, u32 *sid,
+ 			    gfp_t gfp)
+ {
+ 	return susfs_security_context_to_sid_core(scontext, scontext_len,
+ 					    sid, SECSID_NULL, gfp, 0);
+ }
+ 
++int susfs_security_context_str_to_sid(const char *scontext, u32 *sid, gfp_t gfp);
++
+ int susfs_security_context_str_to_sid(const char *scontext, u32 *sid, gfp_t gfp)
+ {
+ 	return susfs_security_context_to_sid(scontext, strlen(scontext),
+ 				       sid, gfp);
+ }
+ 
++int susfs_security_context_to_sid_default(const char *scontext, u32 scontext_len, u32 *sid, u32 def_sid, gfp_t gfp_flags);
++
+ int susfs_security_context_to_sid_default(const char *scontext, u32 scontext_len,
+ 				    u32 *sid, u32 def_sid, gfp_t gfp_flags)
+ {
+ 	return susfs_security_context_to_sid_core(scontext, scontext_len,
+ 					    sid, def_sid, gfp_flags, 1);
+ }
+ 
++int susfs_security_context_to_sid_force(const char *scontext, u32 scontext_len, u32 *sid);
++
+ int susfs_security_context_to_sid_force(const char *scontext, u32 scontext_len,
+ 				  u32 *sid)
+ {
+ 	return susfs_security_context_to_sid_core(scontext, scontext_len,
+ 					    sid, SECSID_NULL, GFP_KERNEL, 1);
+ }
+ 
++void susfs_security_compute_av_user(u32 ssid, u32 tsid, u16 tclass, struct av_decision *avd);
++
+ void susfs_security_compute_av_user(u32 ssid,
+ 			      u32 tsid,
+ 			      u16 tclass,
+ 			      struct av_decision *avd)

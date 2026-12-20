@@ -1,0 +1,25 @@
+# 6.18_fix_rej_kallsyms.c.patch
+# scripts/kallsyms.c — 2 hunk(s), every location the 6.12 SUSFS patch rejects
+# apply in kernel/common after 50_add_susfs_in_gki-android16-6.12.patch:
+#   patch -p1 < 6.18_fix_rej_kallsyms.c.patch
+
+diff --git a/scripts/kallsyms.c b/scripts/kallsyms.c
+--- a/scripts/kallsyms.c
++++ b/scripts/kallsyms.c
+@@ -65,6 +65,8 @@
+ static unsigned char best_table_len[256];
+ 
+ 
++static int ksu_susfs_symbol_hide;
++
+ static void usage(void)
+ {
+ 	fprintf(stderr, "Usage: kallsyms [--all-symbols] in.map > out.S\n");
+@@ -1250,6 +1252,7 @@
+ 	while (1) {
+ 		static const struct option long_options[] = {
+ 			{"all-symbols",     no_argument, &all_symbols,     1},
++			{"ksu-susfs-symbol-hide",  no_argument, &ksu_susfs_symbol_hide,     1},
+ 			{},
+ 		};
+ 

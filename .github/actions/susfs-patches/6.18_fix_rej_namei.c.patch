@@ -1,0 +1,34 @@
+# 6.18_fix_rej_namei.c.patch
+# fs/namei.c — 2 hunk(s), every location the 6.12 SUSFS patch rejects
+# apply in kernel/common after 50_add_susfs_in_gki-android16-6.12.patch:
+#   patch -p1 < 6.18_fix_rej_namei.c.patch
+
+diff --git a/fs/namei.c b/fs/namei.c
+--- a/fs/namei.c
++++ b/fs/namei.c
+@@ -1707,6 +1707,9 @@
+ 	struct dentry *dentry;
+ 	struct dentry *old;
+ 	struct inode *dir;
++#ifdef CONFIG_KSU_SUSFS_SUS_PATH
++	bool found_sus_path = false;
++#endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
+ 
+ 	dentry = lookup_dcache(name, base, flags);
+ 	if (dentry)
+@@ -5689,6 +5692,15 @@
+ 		if (IS_ERR(link))
+ 			return PTR_ERR(link);
+ 	}
++#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
++	if (SUSFS_IS_INODE_OPEN_REDIRECT(inode)) {
++		res = susfs_open_redirect_spoof_vfs_readlink(inode, buffer, buflen);
++		if (!res) {
++			do_delayed_call(&done);
++			return res;
++		}
++	}
++#endif // #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
+ 	res = readlink_copy(buffer, buflen, link, strlen(link));
+ 	do_delayed_call(&done);
+ 	return res;
