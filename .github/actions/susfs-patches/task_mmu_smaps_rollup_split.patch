@@ -11,20 +11,22 @@ diff --git a/fs/proc/task_mmu.c b/fs/proc/task_mmu.c
 --- a/fs/proc/task_mmu.c
 +++ b/fs/proc/task_mmu.c
 @@ -1500,12 +1500,19 @@ static int show_smaps_rollup(struct seq_file *m, void *v)
- 		*/
- 		vma = vma_next(&vmi);
- 		/* Case 3 above */
- 		if (!vma)
- 			break;
+ 			 */
+ 			vma = vma_next(&vmi);
+ 			/* Case 3 above */
+ 			if (!vma)
+ 				break;
  
 +#ifdef CONFIG_KSU_SUSFS_SUS_MAP
-+		if (vma->vm_file && SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file))) {
-+			last_vma_end = vma->vm_end;
-+			continue;
-+		}
++			if (vma->vm_file && SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file))) {
++				last_vma_end = vma->vm_end;
++				continue;
++			}
 +#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
 +
- 		/* Case 1 and 2 above */
- 		if (vma->vm_start >= last_vma_end) {
- 			smap_gather_stats(vma, &mss, 0);
- 			last_vma_end = vma->vm_end;
+ 			/* Case 1 and 2 above */
+ 			if (vma->vm_start >= last_vma_end) {
+ 				smap_gather_stats(vma, &mss, 0);
+ 				last_vma_end = vma->vm_end;
+ 				continue;
+ 			}
