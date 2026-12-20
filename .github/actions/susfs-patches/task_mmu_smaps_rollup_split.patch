@@ -1,0 +1,30 @@
+# android16-6.12 from 6.12.69 (2026-03) splits smaps_rollup's "Case 4" into
+# "Case 1 and 2" followed by "Case 4", so SUSFS hunks #5 and #6 of
+# 50_add_susfs_in_gki-android16-6.12.patch reject:
+#   Hunk #5 FAILED at 1667 / Hunk #6 FAILED at 1679
+# They carry the SUS_MAP skip (goto bypass_orig_flow) and its label. Same
+# intent in the split layout: after the re-lock fetches the next VMA (and
+# Case 3 has broken out if there is none), skip a sus-mapped VMA and advance
+# last_vma_end, which is what the label did.
+
+diff --git a/fs/proc/task_mmu.c b/fs/proc/task_mmu.c
+--- a/fs/proc/task_mmu.c
++++ b/fs/proc/task_mmu.c
+@@ -1500,12 +1500,19 @@ static int show_smaps_rollup(struct seq_file *m, void *v)
+ 		*/
+ 		vma = vma_next(&vmi);
+ 		/* Case 3 above */
+ 		if (!vma)
+ 			break;
+ 
++#ifdef CONFIG_KSU_SUSFS_SUS_MAP
++		if (vma->vm_file && SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file))) {
++			last_vma_end = vma->vm_end;
++			continue;
++		}
++#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
++
+ 		/* Case 1 and 2 above */
+ 		if (vma->vm_start >= last_vma_end) {
+ 			smap_gather_stats(vma, &mss, 0);
+ 			last_vma_end = vma->vm_end;

@@ -190,6 +190,16 @@ runs:
               fixed="${fixed:+$fixed; }scripts/kallsyms.c"
             fi
 
+            # 6.12.69 splits the smaps_rollup Case 4 flow, so reshape the SUS_MAP skip.
+            if [ "${{ inputs.version }}" = "android16-6.12" ] \
+               && [ -f fs/proc/task_mmu.c.rej ] \
+               && grep -q 'bypass_orig_flow' fs/proc/task_mmu.c.rej \
+               && grep -q 'Case 1 and 2 above' fs/proc/task_mmu.c \
+               && patch -p1 < "${{ github.workspace }}/.github/actions/susfs-patches/task_mmu_smaps_rollup_split.patch"; then
+              rm -f fs/proc/task_mmu.c.rej
+              fixed="${fixed:+$fixed; }fs/proc/task_mmu.c: reshaped split smaps_rollup flow"
+            fi
+
             leftovers="$(find . -name '*.rej')"
             if [ -z "$fixed" ]; then
               echo "::error::SUSFS patch rejects are not covered by any fix patch" >&2
