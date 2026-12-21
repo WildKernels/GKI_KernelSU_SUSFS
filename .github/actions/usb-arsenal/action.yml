@@ -74,7 +74,7 @@ runs:
         # upstream's 5.10 hunks have no target there and 0002 does not apply. Our
         # ported set lives in the repo and is preferred when a family has one;
         # everything still comes from upstream otherwise.
-        OVERRIDE="${{ github.workspace }}/.github/patches/usb-arsenal/${{ inputs.version }}"
+        OVERRIDE="${{ github.action_path }}/patches/${{ inputs.version }}"
         if [ -d "$OVERRIDE" ]; then
           SRC="$OVERRIDE"
           echo "USB-Arsenal: kernel ${{ inputs.kernel_version }} -> repo port for ${{ inputs.version }} (upstream ${PATCH_DIR})"
