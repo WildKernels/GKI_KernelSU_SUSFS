@@ -1969,11 +1969,23 @@ jobs:
           fi
 
       - name: Download NoMount metamodule
-        uses: actions/download-artifact@v7
-        with:
-          path: release-assets
-          pattern: "*NoMount-Metamodule*"
-          merge-multiple: false
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # download-artifact@v7 unpacks a single pattern match flat; fetch by API
+          # into a named directory so the release zip keeps the artifact name.
+          meta=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?per_page=100" --paginate \
+            --jq '.artifacts[] | select(.name | startswith("NoMount-Metamodule")) | "\(.name)\t\(.id)"' | head -n1)
+          if [ -z "$meta" ]; then
+            echo "No NoMount metamodule artifact in this run"
+            exit 0
+          fi
+          name=${meta%%$'\t'*}
+          id=${meta##*$'\t'}
+          mkdir -p "release-assets/${name}"
+          gh api "repos/${{ github.repository }}/actions/artifacts/${id}/zip" > /tmp/nomount.zip
+          unzip -q -o /tmp/nomount.zip -d "release-assets/${name}"
 
       - name: Zip AnyKernel3 for Release
         run: |
@@ -2235,11 +2247,23 @@ jobs:
           merge-multiple: false
 
       - name: Download NoMount metamodule
-        uses: actions/download-artifact@v7
-        with:
-          path: release-assets
-          pattern: '*NoMount-Metamodule*'
-          merge-multiple: false
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # download-artifact@v7 unpacks a single pattern match flat; fetch by API
+          # into a named directory so the release zip keeps the artifact name.
+          meta=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?per_page=100" --paginate \
+            --jq '.artifacts[] | select(.name | startswith("NoMount-Metamodule")) | "\(.name)\t\(.id)"' | head -n1)
+          if [ -z "$meta" ]; then
+            echo "No NoMount metamodule artifact in this run"
+            exit 0
+          fi
+          name=${meta%%$'\t'*}
+          id=${meta##*$'\t'}
+          mkdir -p "release-assets/${name}"
+          gh api "repos/${{ github.repository }}/actions/artifacts/${id}/zip" > /tmp/nomount.zip
+          unzip -q -o /tmp/nomount.zip -d "release-assets/${name}"
 
       - name: Zip artifacts for Release
         run: |
