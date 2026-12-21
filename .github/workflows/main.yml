@@ -251,11 +251,9 @@ jobs:
           # touches kernel/feature/selinux_hide.c and kernel/policy/*, which the
           # selinux_hide step patches.
           PIN_KERNELSU="aa2bf79f14b2ccb416f6e9cf5cc7ff3d76210e15"
-          # BakaSU: official main tip (3048ad8f, 2026-12-19, "deps: Update
-          # cargo group in ksud (#717)"). The current SUSFS 50_add patches no
-          # longer reference fake_state, so the old 5-family link warning is
-          # gone.
-          PIN_BAKASU="3048ad8f707e6b72bb9f49da910a1a8e703f085a"
+          # BakaSU: e28cae15 (last pre-revert commit with CONFIG_KSU_TOOLKIT_SUPPORT).
+          # a1564f6de3 removed the symbol; this pin keeps toolkit builds working.
+          PIN_BAKASU="e28cae158246cc31890d294b13029514aee0f936"
           # SukiSU-Ultra: builtin tip (4bec532d, 2026-11-15, "bump Version
           # Number"). The repo's default branch (main) is used only for
           # SUSFS-off builds, which resolve it at run time rather than from this
