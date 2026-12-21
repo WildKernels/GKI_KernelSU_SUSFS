@@ -49,15 +49,14 @@ runs:
       run: |
         set -euo pipefail
 
-        # Upstream ships kernel-patches/{4.9,4.10,4.14,4.19,5.10,5.15,6.6,6.12}.
-        # There is no 6.1 directory: the 5.15 set is the one that applies to 6.1
-        # (owner decision), and 6.18 takes the 6.12 set for the same reason.
+        # Upstream ships kernel-patches/{4.9,4.14,4.19,5.10,5.15,6.1,6.6,6.12}.
+        # 6.18 has no directory and takes the 6.12 set.
         # Variant subdirectories (e.g. 5.15/sm8550) are rebases for a different
         # mass-storage tree - we take the top level only, as upstream instructs.
         case "${{ inputs.kernel_version }}" in
           5.10) PATCH_DIR=5.10 ;;
           5.15) PATCH_DIR=5.15 ;;
-          6.1)  PATCH_DIR=5.15 ;;
+          6.1)  PATCH_DIR=6.1 ;;
           6.6)  PATCH_DIR=6.6 ;;
           6.12) PATCH_DIR=6.12 ;;
           6.18) PATCH_DIR=6.12 ;;
@@ -69,26 +68,29 @@ runs:
 
         SRC="${{ github.workspace }}/USB-Arsenal/kernel-patches/${PATCH_DIR}"
         [ -d "$SRC" ] || { echo "ERROR: $SRC missing from the USB-Arsenal checkout" >&2; exit 1; }
+        echo "USB-Arsenal: kernel ${{ inputs.kernel_version }} -> kernel-patches/${PATCH_DIR}"
 
-        # android13-5.10 rewrote do_read_toc (no case 0/1/2 switch), so three of
-        # upstream's 5.10 hunks have no target there and 0002 does not apply. Our
-        # ported set lives in the repo and is preferred when a family has one;
-        # everything still comes from upstream otherwise.
-        OVERRIDE="${{ github.workspace }}/.github/patches/usb-arsenal/${{ inputs.version }}"
+        # Tree-specific fixups live in patches/<version>/ as
+        # <upstream-patch-name>.fixup.patch. They are applied after the
+        # matching upstream patch; if that upstream patch cannot apply whole
+        # (surrounding code differs on this tree), the hunks that fit are
+        # still taken, its rejects are dropped, and the fixup carries the
+        # adapted hunk. Currently only android13-5.10's 0002 has a fixup:
+        # that tree's do_read_toc is the old straight-line form (no case
+        # 0/1/2 switch), so upstream hunks #2/#3 have no target.
+        OVERRIDE="${{ github.action_path }}/patches/${{ inputs.version }}"
         if [ -d "$OVERRIDE" ]; then
-          SRC="$OVERRIDE"
-          echo "USB-Arsenal: kernel ${{ inputs.kernel_version }} -> repo port for ${{ inputs.version }} (upstream ${PATCH_DIR})"
-        else
-          echo "USB-Arsenal: kernel ${{ inputs.kernel_version }} -> kernel-patches/${PATCH_DIR}"
+          ovr="$(cd "$OVERRIDE" && ls *.fixup.patch 2>/dev/null | tr '\n' ' ')"
+          [ -n "$ovr" ] && echo "USB-Arsenal: repo fixup(s) for ${{ inputs.version }}: ${ovr}"
         fi
 
         mapfile -t PATCHES < <(find "$SRC" -maxdepth 1 -name '*.patch' | sort)
         [ "${#PATCHES[@]}" -gt 0 ] || { echo "ERROR: no patches under $SRC" >&2; exit 1; }
 
-        # A newer kernel can already contain a fix an older patch set carries.
-        # 6.1 + the 5.15 set is that case: 0005 (f_hid inits) is present but with
-        # different context, so it is neither appliable nor cleanly reversible -
-        # and applying it with fuzz would duplicate the inits. The helper compares
+        # A newer tree can already contain a fix an older patch set carries
+        # (e.g. the f_hid init patches on newer 6.1 trees), but with different
+        # context, so it is neither appliable nor cleanly reversible - and
+        # applying it with fuzz would duplicate the inits. The helper compares
         # the patch's added lines against the tree and reports "already present".
         CHECK="${{ github.workspace }}/.github/scripts/usb_arsenal_already_present.py"
 
@@ -102,13 +104,24 @@ runs:
         # One tool, one behaviour, same report every run.
         for p in "${PATCHES[@]}"; do
           name="$(basename "$p")"
+          fixup=""
+          if [ -d "$OVERRIDE" ] && [ -f "$OVERRIDE/${name%.patch}.fixup.patch" ]; then
+            fixup="$OVERRIDE/${name%.patch}.fixup.patch"
+          fi
+          partial=0
           if patch -p1 --forward --dry-run -f < "$p" >/dev/null 2>&1; then
             patch -p1 --forward -f < "$p" >/dev/null
             APPLIED=$((APPLIED + 1))
             echo "  applied: $name"
-          elif python3 "$CHECK" "$p"; then
+          elif python3 "$CHECK" "$p" >/dev/null 2>&1; then
             SKIPPED=$((SKIPPED + 1))
             echo "  skipped (already in this tree): $name"
+          elif [ -n "$fixup" ]; then
+            # Expected mismatch: take the hunks that fit, discard the rejects
+            # instead of leaving .rej files behind, then apply the fixup below.
+            patch -p1 --forward -f -r /dev/null < "$p" >/dev/null 2>&1 || true
+            partial=1
+            echo "  partially applied: $name (repo fixup: $(basename "$fixup"))"
           else
             FAILED+=("$name")
             echo "  NOT APPLIED: $name"
@@ -116,6 +129,21 @@ runs:
             # or "Reversed (or previously applied)" for a patch already in the tree.
             patch -p1 --forward --dry-run -f < "$p" 2>&1 \
               | grep -E 'FAILED|Hunk|Reversed|Skipping' | head -6 | sed 's/^/    /' || true
+          fi
+          if [ -n "$fixup" ]; then
+            if patch -p1 --forward --dry-run -f < "$fixup" >/dev/null 2>&1; then
+              patch -p1 --forward -f < "$fixup" >/dev/null
+              echo "  applied fixup: $(basename "$fixup")"
+              [ "$partial" -eq 1 ] && APPLIED=$((APPLIED + 1))
+            elif python3 "$CHECK" "$fixup" >/dev/null 2>&1; then
+              echo "  fixup already in this tree: $(basename "$fixup")"
+              [ "$partial" -eq 1 ] && SKIPPED=$((SKIPPED + 1))
+            else
+              FAILED+=("$name")
+              echo "  NOT APPLIED: $name (fixup $(basename "$fixup") failed)"
+              patch -p1 --forward --dry-run -f < "$fixup" 2>&1 \
+                | grep -E 'FAILED|Hunk|Reversed|Skipping' | head -6 | sed 's/^/    /' || true
+            fi
           fi
         done
 

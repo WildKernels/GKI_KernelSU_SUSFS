@@ -315,7 +315,7 @@ jobs:
       - name: USB Arsenal Patches
         # USB gadget functions (mass storage, HID, NCM) plus the kernel-patches
         # folder that makes a second gadget instance and CD-ROM/DVD emulation work.
-        # 6.1 has no patch set of its own upstream, so it takes the 5.15 one.
+        # Each kernel line reads its own upstream kernel-patches/<version> set.
         if: contains(inputs.feature_set, 'USBA') || inputs.feature_set == 'All'
         id: usba
         uses: ./.github/actions/usb-arsenal
