@@ -69,17 +69,17 @@ runs:
 
         SRC="${{ github.workspace }}/USB-Arsenal/kernel-patches/${PATCH_DIR}"
         [ -d "$SRC" ] || { echo "ERROR: $SRC missing from the USB-Arsenal checkout" >&2; exit 1; }
+        echo "USB-Arsenal: kernel ${{ inputs.kernel_version }} -> kernel-patches/${PATCH_DIR}"
 
-        # android13-5.10 rewrote do_read_toc (no case 0/1/2 switch), so three of
-        # upstream's 5.10 hunks have no target there and 0002 does not apply. Our
-        # ported set lives in the repo and is preferred when a family has one;
-        # everything still comes from upstream otherwise.
+        # A tree-specific port is kept only for the patches that need one, by
+        # filename, in patches/<version>/; every other patch is read straight
+        # from the upstream checkout. Currently only android13-5.10's 0002
+        # (pikvm DVD) has an override: that tree rewrote do_read_toc (no
+        # case 0/1/2 switch), so upstream's 0002 hunks #2/#3 have no target.
         OVERRIDE="${{ github.action_path }}/patches/${{ inputs.version }}"
         if [ -d "$OVERRIDE" ]; then
-          SRC="$OVERRIDE"
-          echo "USB-Arsenal: kernel ${{ inputs.kernel_version }} -> repo port for ${{ inputs.version }} (upstream ${PATCH_DIR})"
-        else
-          echo "USB-Arsenal: kernel ${{ inputs.kernel_version }} -> kernel-patches/${PATCH_DIR}"
+          ovr="$(cd "$OVERRIDE" && ls *.patch 2>/dev/null | tr '\n' ' ')"
+          [ -n "$ovr" ] && echo "USB-Arsenal: repo patch override(s) for ${{ inputs.version }}: ${ovr}"
         fi
 
         mapfile -t PATCHES < <(find "$SRC" -maxdepth 1 -name '*.patch' | sort)
@@ -102,11 +102,16 @@ runs:
         # One tool, one behaviour, same report every run.
         for p in "${PATCHES[@]}"; do
           name="$(basename "$p")"
-          if patch -p1 --forward --dry-run -f < "$p" >/dev/null 2>&1; then
-            patch -p1 --forward -f < "$p" >/dev/null
+          src="$p"
+          if [ -d "$OVERRIDE" ] && [ -f "$OVERRIDE/$name" ]; then
+            src="$OVERRIDE/$name"
+            echo "  using repo override for $name"
+          fi
+          if patch -p1 --forward --dry-run -f < "$src" >/dev/null 2>&1; then
+            patch -p1 --forward -f < "$src" >/dev/null
             APPLIED=$((APPLIED + 1))
             echo "  applied: $name"
-          elif python3 "$CHECK" "$p"; then
+          elif python3 "$CHECK" "$src"; then
             SKIPPED=$((SKIPPED + 1))
             echo "  skipped (already in this tree): $name"
           else
@@ -114,7 +119,7 @@ runs:
             echo "  NOT APPLIED: $name"
             # --forward dry-run again, capturing why: FAILED hunks, line numbers,
             # or "Reversed (or previously applied)" for a patch already in the tree.
-            patch -p1 --forward --dry-run -f < "$p" 2>&1 \
+            patch -p1 --forward --dry-run -f < "$src" 2>&1 \
               | grep -E 'FAILED|Hunk|Reversed|Skipping' | head -6 | sed 's/^/    /' || true
           fi
         done
