@@ -49,15 +49,14 @@ runs:
       run: |
         set -euo pipefail
 
-        # Upstream ships kernel-patches/{4.9,4.10,4.14,4.19,5.10,5.15,6.6,6.12}.
-        # There is no 6.1 directory: the 5.15 set is the one that applies to 6.1
-        # (owner decision), and 6.18 takes the 6.12 set for the same reason.
+        # Upstream ships kernel-patches/{4.9,4.14,4.19,5.10,5.15,6.1,6.6,6.12}.
+        # 6.18 has no directory and takes the 6.12 set.
         # Variant subdirectories (e.g. 5.15/sm8550) are rebases for a different
         # mass-storage tree - we take the top level only, as upstream instructs.
         case "${{ inputs.kernel_version }}" in
           5.10) PATCH_DIR=5.10 ;;
           5.15) PATCH_DIR=5.15 ;;
-          6.1)  PATCH_DIR=5.15 ;;
+          6.1)  PATCH_DIR=6.1 ;;
           6.6)  PATCH_DIR=6.6 ;;
           6.12) PATCH_DIR=6.12 ;;
           6.18) PATCH_DIR=6.12 ;;
@@ -70,10 +69,11 @@ runs:
         SRC="${{ github.workspace }}/USB-Arsenal/kernel-patches/${PATCH_DIR}"
         [ -d "$SRC" ] || { echo "ERROR: $SRC missing from the USB-Arsenal checkout" >&2; exit 1; }
 
-        # android13-5.10 rewrote do_read_toc (no case 0/1/2 switch), so three of
-        # upstream's 5.10 hunks have no target there and 0002 does not apply. Our
-        # ported set lives in the repo and is preferred when a family has one;
-        # everything still comes from upstream otherwise.
+        # Per-family copies of the latest upstream kernel-patches sets live under
+        # patches/<version>/ so builds don't drift as upstream moves. The one
+        # exception is android13-5.10, which keeps its ported 5.10 set: that tree
+        # rewrote do_read_toc (no case 0/1/2 switch), so three of upstream's 5.10
+        # hunks have no target there and 0002 does not apply.
         OVERRIDE="${{ github.action_path }}/patches/${{ inputs.version }}"
         if [ -d "$OVERRIDE" ]; then
           SRC="$OVERRIDE"
@@ -85,11 +85,11 @@ runs:
         mapfile -t PATCHES < <(find "$SRC" -maxdepth 1 -name '*.patch' | sort)
         [ "${#PATCHES[@]}" -gt 0 ] || { echo "ERROR: no patches under $SRC" >&2; exit 1; }
 
-        # A newer kernel can already contain a fix an older patch set carries.
-        # 6.1 + the 5.15 set is that case: 0005 (f_hid inits) is present but with
-        # different context, so it is neither appliable nor cleanly reversible -
-        # and applying it with fuzz would duplicate the inits. The helper compares
-        # the patch's added lines against the tree and reports "already present".
+        # A newer kernel can already contain a fix an older patch set carries:
+        # it is present but with different context, so it is neither appliable
+        # nor cleanly reversible - and applying it with fuzz would duplicate the
+        # inits. The helper compares the patch's added lines against the tree and
+        # reports "already present".
         CHECK="${{ github.workspace }}/.github/scripts/usb_arsenal_already_present.py"
 
         APPLIED=0
