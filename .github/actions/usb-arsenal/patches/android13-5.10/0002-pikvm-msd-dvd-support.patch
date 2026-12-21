@@ -7,6 +7,8 @@ That tree rewrote do_read_toc (no case 0/1/2 switch), so:
   - the A2-descriptor hunk has no target and is dropped
   - the READ TOC CDB mask is left alone, because this tree answers
     only format 0/1 and accepting others would return a wrong TOC
+The fsg_lun cd_as_dvd bit follows upstream: placed after nofua and hidden
+from genksyms so the struct's CRC is unchanged.
 
 diff --git a/drivers/usb/gadget/function/f_mass_storage.c b/drivers/usb/gadget/function/f_mass_storage.c
 index 631e6b8..e937976 100644
@@ -481,11 +483,13 @@ index bdeb1e2..ea12bf1 100644
  #define SK(x)		((u8) ((x) >> 16))	/* Sense Key byte, etc. */
  #define ASC(x)		((u8) ((x) >> 8))
  #define ASCQ(x)		((u8) (x))
-@@ -104,6 +117,7 @@ struct fsg_lun {
- 	unsigned int	ro:1;
- 	unsigned int	removable:1;
- 	unsigned int	cdrom:1;
-+	unsigned int	cd_as_dvd:1; /* Handle big CD as DVD if cdrom == 1 */
- 	unsigned int	prevent_medium_removal:1;
+@@ -108,6 +121,9 @@ struct fsg_lun {
  	unsigned int	registered:1;
  	unsigned int	info_valid:1;
+ 	unsigned int	nofua:1;
++#ifndef __GENKSYMS__
++	unsigned int	cd_as_dvd:1; /* Handle big CD as DVD if cdrom == 1 */
++#endif
+ 
+ 	u32		sense_data;
+ 	u32		sense_data_info;
