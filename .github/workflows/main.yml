@@ -1995,7 +1995,11 @@ jobs:
           set -e
           shopt -s nullglob
 
-          for dir in release-assets/*NoMount-Metamodule; do
+          # The artifact dir is versioned (NoMount-Metamodule-v2.4.0-<sha>), so
+          # match with a trailing * - the old exact-suffix glob never matched and
+          # left no zip for the verify step (run 50740647971).
+          for dir in release-assets/*NoMount-Metamodule*; do
+            [ -d "$dir" ] || continue
             zip_name="${dir}.zip"
             rm -f "$zip_name"
             cd "$dir"
