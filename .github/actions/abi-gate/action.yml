@@ -168,7 +168,9 @@ runs:
         V=$(find -L . "${OUT_DIR:-/home/runner/out}" -maxdepth 8 \
               -name 'kernel_aarch64_kmi_symbol_list_violations_checked' -type f 2>/dev/null | head -n1)
         if [ -z "${V:-}" ]; then
-          echo "::warning title=KMI::no violation-check output in this build - skipped"
+          # Legacy build.sh legs never produce the Kleaf violations file; note
+          # it in the step log only (no annotation: it spammed every run).
+          echo "KMI: no violation-check output in this build (non-Kleaf leg) - skipped"
           exit 0
         fi
         if [ -s "$V" ]; then
