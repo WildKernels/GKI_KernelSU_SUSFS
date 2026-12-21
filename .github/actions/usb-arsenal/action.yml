@@ -70,14 +70,15 @@ runs:
         [ -d "$SRC" ] || { echo "ERROR: $SRC missing from the USB-Arsenal checkout" >&2; exit 1; }
 
         # Per-family copies of the latest upstream kernel-patches sets live under
-        # patches/<version>/ so builds don't drift as upstream moves. The one
-        # exception is android13-5.10, which keeps its ported 5.10 set: that tree
-        # rewrote do_read_toc (no case 0/1/2 switch), so three of upstream's 5.10
-        # hunks have no target there and 0002 does not apply.
+        # patches/<version>/ so builds don't drift as upstream moves (synced from
+        # USB-Arsenal main 8bbfc5f3, 2026-12-12). The one exception is
+        # android13-5.10: its 0002 DVD patch is rebased because that tree rewrote
+        # do_read_toc (no case 0/1/2 switch), so three of upstream's 5.10 hunks
+        # have no target; the other four are upstream's latest 5.10 files.
         OVERRIDE="${{ github.action_path }}/patches/${{ inputs.version }}"
         if [ -d "$OVERRIDE" ]; then
           SRC="$OVERRIDE"
-          echo "USB-Arsenal: kernel ${{ inputs.kernel_version }} -> repo port for ${{ inputs.version }} (upstream ${PATCH_DIR})"
+          echo "USB-Arsenal: kernel ${{ inputs.kernel_version }} -> pinned patches/${{ inputs.version }} (upstream ${PATCH_DIR})"
         else
           echo "USB-Arsenal: kernel ${{ inputs.kernel_version }} -> kernel-patches/${PATCH_DIR}"
         fi
