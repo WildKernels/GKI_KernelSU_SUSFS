@@ -1977,37 +1977,6 @@ jobs:
           pattern: "*NoMount-Metamodule*"
           merge-multiple: false
 
-      - name: Re-fetch NoMount metamodule if the pattern download missed it
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          dirs=(release-assets/*NoMount-Metamodule*)
-          if [ "${#dirs[@]}" -gt 0 ]; then
-            echo "NoMount metamodule downloaded: ${dirs[0]}"
-            exit 0
-          fi
-          # download-artifact pattern matching silently skipped artifacts on big
-          # runs (see the AnyKernel3 re-fetch above), which left the release with
-          # no metamodule zip and failed the verify step (run 50740647971).
-          # Fetch it straight from the run's artifact list instead.
-          echo "download-artifact missed NoMount metamodule; re-fetching from API"
-          rows=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?per_page=100" --paginate \
-            --jq '.artifacts[] | select(.name | startswith("NoMount-Metamodule")) | [.id, .name] | @tsv' | awk 'NR==1')
-          if [ -z "$rows" ]; then
-            echo "ERROR: no NoMount-Metamodule artifact exists in run ${{ github.run_id }}" >&2
-            exit 1
-          fi
-          id="${rows%%$'\t'*}"
-          name="${rows#*$'\t'}"
-          gh api "repos/${{ github.repository }}/actions/artifacts/${id}/zip" > /tmp/nomount-metamodule.zip
-          mkdir -p "release-assets/${name}"
-          unzip -q -o /tmp/nomount-metamodule.zip -d "release-assets/${name}"
-          rm -f /tmp/nomount-metamodule.zip
-          echo "NoMount metamodule re-fetched: release-assets/${name}"
-
       - name: Zip AnyKernel3 for Release
         run: |
           set -e
@@ -2026,7 +1995,11 @@ jobs:
           set -e
           shopt -s nullglob
 
-          for dir in release-assets/*NoMount-Metamodule; do
+          # The artifact dir is versioned (NoMount-Metamodule-v2.4.0-<sha>), so
+          # match with a trailing * - the old exact-suffix glob never matched and
+          # left no zip for the verify step (run 50740647971).
+          for dir in release-assets/*NoMount-Metamodule*; do
+            [ -d "$dir" ] || continue
             zip_name="${dir}.zip"
             rm -f "$zip_name"
             cd "$dir"
