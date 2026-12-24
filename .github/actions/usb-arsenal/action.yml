@@ -80,6 +80,19 @@ runs:
           [ -n "$ovr" ] && echo "USB-Arsenal: repo fixup(s) for ${{ inputs.version }}: ${ovr}"
         fi
 
+        # Older android12-5.10 trees (5.10.43 through 5.10.160) predate the
+        # f_hid char-device refactor that upstream's 0003/0005 patches target.
+        # Detect that layout and use compatible full patches instead of
+        # partially applying the newer ones.
+        LEGACY_OVERRIDE="${{ github.action_path }}/patches/android12-5.10-legacy"
+        LEGACY_5_10=false
+        if [ "${{ inputs.version }}" = "android12-5.10" ] \
+           && [ -f drivers/usb/gadget/function/u_hid.h ] \
+           && ! grep -q 'no_out_endpoint' drivers/usb/gadget/function/u_hid.h; then
+          LEGACY_5_10=true
+          echo "USB-Arsenal: legacy 5.10 f_hid layout detected - using compatibility patches"
+        fi
+
         mapfile -t PATCHES < <(find "$SRC" -maxdepth 1 -name '*.patch' | sort)
         [ "${#PATCHES[@]}" -gt 0 ] || { echo "ERROR: no patches under $SRC" >&2; exit 1; }
 
@@ -100,22 +113,27 @@ runs:
         # One tool, one behaviour, same report every run.
         for p in "${PATCHES[@]}"; do
           name="$(basename "$p")"
+          use="$p"
+          if [ "$LEGACY_5_10" = true ] && [ -f "$LEGACY_OVERRIDE/$name" ]; then
+            use="$LEGACY_OVERRIDE/$name"
+            echo "  using compatibility patch: $name"
+          fi
           fixup=""
           if [ -d "$OVERRIDE" ] && [ -f "$OVERRIDE/${name%.patch}.fixup.patch" ]; then
             fixup="$OVERRIDE/${name%.patch}.fixup.patch"
           fi
           partial=0
-          if patch -p1 --forward --dry-run -f < "$p" >/dev/null 2>&1; then
-            patch -p1 --forward -f < "$p" >/dev/null
+          if patch -p1 --forward --dry-run -f < "$use" >/dev/null 2>&1; then
+            patch -p1 --forward -f < "$use" >/dev/null
             APPLIED=$((APPLIED + 1))
             echo "  applied: $name"
-          elif python3 "$CHECK" "$p" >/dev/null 2>&1; then
+          elif python3 "$CHECK" "$use" >/dev/null 2>&1; then
             SKIPPED=$((SKIPPED + 1))
             echo "  skipped (already in this tree): $name"
           elif [ -n "$fixup" ]; then
             # Expected mismatch: take the hunks that fit, discard the rejects
             # instead of leaving .rej files behind, then apply the fixup below.
-            patch -p1 --forward -f -r /dev/null < "$p" >/dev/null 2>&1 || true
+            patch -p1 --forward -f -r /dev/null < "$use" >/dev/null 2>&1 || true
             partial=1
             echo "  partially applied: $name (repo fixup: $(basename "$fixup"))"
           else
@@ -123,10 +141,10 @@ runs:
             echo "  NOT APPLIED: $name"
             # --forward dry-run again, capturing why: FAILED hunks, line numbers,
             # or "Reversed (or previously applied)" for a patch already in the tree.
-            patch -p1 --forward --dry-run -f < "$p" 2>&1 \
+            patch -p1 --forward --dry-run -f < "$use" 2>&1 \
               | grep -E 'FAILED|Hunk|Reversed|Skipping' | head -6 | sed 's/^/    /' || true
           fi
-          if [ -n "$fixup" ]; then
+          if [ "$partial" -eq 1 ] && [ -n "$fixup" ]; then
             if patch -p1 --forward --dry-run -f < "$fixup" >/dev/null 2>&1; then
               patch -p1 --forward -f < "$fixup" >/dev/null
               echo "  applied fixup: $(basename "$fixup")"
@@ -145,14 +163,12 @@ runs:
 
         echo "USB-Arsenal: ${APPLIED} applied, ${SKIPPED} already present, ${#FAILED[@]} not applied"
 
-        # These patches are hardening and feature add-ons (upstream's own table:
-        # DVD images over 2.36G, HID cdev lifetime, bInterval attribute). None of
-        # them is required to create a gadget - the configs below are. A patch cut
-        # against a vendor tree therefore should not fail the whole build, but it
-        # must not pass silently either, and a set that applies *nothing* means
-        # the mapping is wrong.
+        # A patch set that leaves a supported family missing pieces is a bug,
+        # not a warning: fail the build instead of shipping a partially patched
+        # USB-Arsenal stack.
         if [ "${#FAILED[@]}" -gt 0 ]; then
-          echo "::warning title=USB-Arsenal patches::${#FAILED[@]} patch(es) did not apply to ${{ inputs.version }}: ${FAILED[*]}. Gadget configs are still enabled; the affected optional support is absent."
+          echo "ERROR: ${#FAILED[@]} USB-Arsenal patch(es) did not apply to ${{ inputs.version }}: ${FAILED[*]}" >&2
+          exit 1
         fi
         if [ "$APPLIED" -eq 0 ] && [ "$SKIPPED" -eq 0 ]; then
           echo "ERROR: no USB-Arsenal patch applied to ${{ inputs.version }} - the ${PATCH_DIR} mapping is wrong" >&2
