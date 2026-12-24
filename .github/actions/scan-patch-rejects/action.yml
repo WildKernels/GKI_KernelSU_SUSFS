@@ -5,6 +5,7 @@ runs:
   using: composite
   steps:
     - id: scan
+      name: Collect patch rejects
       shell: bash
       run: |
         set -euo pipefail

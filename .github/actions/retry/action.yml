@@ -24,7 +24,8 @@ inputs:
 runs:
   using: composite
   steps:
-    - shell: bash
+    - name: Run command with retry
+      shell: bash
       working-directory: ${{ inputs.workdir }}
       run: |
         set -uo pipefail

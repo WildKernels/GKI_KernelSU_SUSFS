@@ -30,6 +30,7 @@ runs:
   using: composite
   steps:
     - id: extract
+      name: Extract sublevel and compose FILE_NAME
       shell: bash
       env:
         INPUT_OS_PATCH_LEVEL: ${{ inputs.os_patch_level }}

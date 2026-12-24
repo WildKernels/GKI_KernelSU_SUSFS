@@ -20,7 +20,8 @@ inputs:
 runs:
   using: composite
   steps:
-    - shell: bash
+    - name: Configure git and clone build dependencies
+      shell: bash
       run: |
         set -euo pipefail
 
