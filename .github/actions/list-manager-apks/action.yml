@@ -20,11 +20,10 @@ runs:
         MANAGER_LIST: ${{ inputs.manager_list }}
       run: |
         set -euo pipefail
-        MANAGER_LIST=${MANAGER_LIST#\[,/[}
         if ! echo "$MANAGER_LIST" | jq empty 2>/dev/null; then
-          echo "ERROR: Invalid MANAGER_LIST JSON"
-          echo "Raw: $MANAGER_LIST"
-          exit 0
+          echo "ERROR: Invalid MANAGER_LIST JSON" >&2
+          echo "Raw: $MANAGER_LIST" >&2
+          exit 1
         fi
         OUT_APKS="${GITHUB_WORKSPACE:-$PWD}/manager_apks"
         MANIFEST="${GITHUB_WORKSPACE:-$PWD}/manifest.txt"

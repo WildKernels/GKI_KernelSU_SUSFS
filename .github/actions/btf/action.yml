@@ -91,7 +91,7 @@ runs:
         sudo apt-get update -qq 2>&1 | tail -2 || true
         ok=0
         for attempt in 1 2 3; do
-          if sudo apt-get install -y -qq cmake gcc libdw-dev libelf-dev zlib1g-dev dwarves; then ok=1; break; fi
+          if sudo apt-get install -y -qq cmake gcc libdw-dev libelf-dev zlib1g-dev; then ok=1; break; fi
           echo "apt install attempt $attempt/3 failed (likely dpkg state); repairing..." >&2
           sudo dpkg --configure -a >/dev/null 2>&1 || true
           sleep 5
@@ -133,6 +133,9 @@ runs:
         HERMETIC_PAHOLE="${{ github.workspace }}/kernel/build/build-tools/path/linux-x86/pahole"
         REAL_PAHOLE="$(command -v pahole)"
         if [ -L "$HERMETIC_PAHOLE" ] || [ -f "$HERMETIC_PAHOLE" ]; then
+          # rm -f drops a symlink itself; redirecting through it would overwrite
+          # the prebuilt pahole binary it points at.
+          rm -f "$HERMETIC_PAHOLE"
           cat > "$HERMETIC_PAHOLE" <<EOF
         #!/bin/sh
         exec "$REAL_PAHOLE" --skip_encoding_btf_enum64 --skip_encoding_btf_decl_tag --skip_encoding_btf_type_tag "\$@"

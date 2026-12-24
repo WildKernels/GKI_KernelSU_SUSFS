@@ -262,7 +262,7 @@ def main() -> int:
 
     # Testing-release note (user request 2026-10-14): only a dispatch with
     # release_type == "Release" (or a real GitHub release event) is a final
-    # build; CI / Nightly / Pre-Release / schedule builds carry a flash
+    # build; CI / Pre-Release / schedule builds carry a flash
     # warning. RELEASE_TYPE arrives as env from the announce job
     # (github.event.inputs.release_type - empty on schedule/push).
     is_release = (args.event == "release"

@@ -27,7 +27,7 @@ jobs:
     # dispatch, which is the case this exists to avoid.
     steps:
       - name: Free Disk Space
-        uses: endersonmenezes/free-disk-space@v3
+        uses: endersonmenezes/free-disk-space@v4
         with:
           remove_android: true
           remove_dotnet: true
@@ -38,7 +38,7 @@ jobs:
           remove_packages_one_command: true
           remove_folders: "/usr/share/swift /usr/share/miniconda /usr/share/az* /usr/local/lib/node_modules /usr/local/share/chromium /usr/local/share/powershell /usr/local/share/julia /usr/local/share/aws-cli /usr/local/share/aws-sam-cli /usr/share/gradle"
           rm_cmd: "rmz"
-          rmz_version: "3.1.1"
+          rmz_version: "3.2.0"
           testing: false
 
       - name: Checkout code

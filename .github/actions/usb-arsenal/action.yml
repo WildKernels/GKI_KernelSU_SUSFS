@@ -8,10 +8,6 @@ inputs:
   kernel_version:
     description: 'Kernel version (5.10, 5.15, 6.1, 6.6, 6.12, 6.18)'
     required: true
-  usb_arsenal_commit:
-    description: 'Pinned USB-Arsenal commit (empty = main tip)'
-    required: false
-    default: ''
 
 outputs:
   commit:

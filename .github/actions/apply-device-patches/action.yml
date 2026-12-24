@@ -217,6 +217,7 @@ runs:
         dst="kernel/common/certs/$name"
         install -D -m 0644 "$src" "$dst"
         frag="$(mktemp)"
+        trap 'rm -f "$frag"' EXIT
         {
           echo "CONFIG_SYSTEM_TRUSTED_KEYRING=y"
           printf 'CONFIG_SYSTEM_TRUSTED_KEYS="certs/%s"\n' "$name"

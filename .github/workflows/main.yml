@@ -39,7 +39,7 @@ on:
         type: string
         default: All
       page_size:
-        description: "ARM64 page size. 16k requires explicitly selecting Kernel Version 6.1.x-android14, 6.6.x-android15 or 6.12.x-android16 (All is rejected)"
+        description: "ARM64 page size. 16k requires explicitly selecting Kernel Version 6.1.x-android14, 6.6.x-android15, 6.12.x-android16 or 6.18.x-android17 (All is rejected)"
         type: choice
         options:
           - 4k
@@ -142,9 +142,6 @@ jobs:
       usba_commit: ${{ steps.resolve.outputs.usba_commit }}
       kernelsu_commit: ${{ steps.resolve.outputs.kernelsu_commit }}
       next_base_commit: ${{ steps.resolve.outputs.next_base_commit }}
-      kernelsu_branch: ${{ steps.resolve.outputs.kernelsu_branch }}
-      root_flavor: ${{ steps.resolve.outputs.root_flavor }}
-      root_commit: ${{ steps.resolve.outputs.root_commit }}
       root_matrix: ${{ steps.resolve.outputs.root_matrix }}
       susfs_commit_android12_5_10: ${{ steps.resolve.outputs.susfs_commit_android12_5_10 }}
       susfs_commit_android13_5_10: ${{ steps.resolve.outputs.susfs_commit_android13_5_10 }}
@@ -192,10 +189,10 @@ jobs:
           # Only these GKI families use a Kleaf build branch exposing
           # --page_size (main-kernel-build-2023/2024, main-kernel-2025).
           case "$KVER" in
-            6.1.x-android14|6.6.x-android15|6.12.x-android16) ;;
+            6.1.x-android14|6.6.x-android15|6.12.x-android16|6.18.x-android17) ;;
             *)
               echo "ERROR: page_size=16k requires kernel_build_version to be one of:" >&2
-              echo "  6.1.x-android14, 6.6.x-android15, 6.12.x-android16" >&2
+              echo "  6.1.x-android14, 6.6.x-android15, 6.12.x-android16, 6.18.x-android17" >&2
               echo "Got: '${KVER}'." >&2
               exit 1
               ;;
@@ -322,7 +319,6 @@ jobs:
           # pershoot's fork is used only for the kernel SUSFS integration (root_commit below),
           # never for the manager. Manager always builds at latest.
           emit kernelsu_commit "$(resolve_sha https://github.com/KernelSU-Next/KernelSU-Next.git refs/heads/dev)"
-          echo "kernelsu_branch=dev" >> "$GITHUB_OUTPUT"
 
           # Selected root implementation(s). Maps the human-facing choice
           # (KernelSU-Next / KernelSU / BakaSU / SukiSU-Ultra / KowSU /
@@ -404,8 +400,8 @@ jobs:
           fi
           emit next_base_commit "$NEXT_BASE"
 
-          mk_entry() { # flavor variant commit produce
-            printf '{"root_flavor":"%s","variant":"%s","root_commit":"%s","produce":%s}' "$1" "$2" "$3" "$4"
+          mk_entry() { # flavor variant commit
+            printf '{"root_flavor":"%s","variant":"%s","root_commit":"%s"}' "$1" "$2" "$3"
           }
 
           # On 'schedule' there are no inputs, so the default must be the exact
@@ -414,54 +410,37 @@ jobs:
           # matched, so the two steps disagreed. Keep these in sync.
           case "${{ inputs.root_flavor || 'All (KernelSU-Next + KernelSU + BakaSU)' }}" in
             KernelSU)
-              echo "root_flavor=kernelsu" >> "$GITHUB_OUTPUT"
-              emit root_commit "$KERNELSU_COMMIT"
-              ROOT_MATRIX="[$(mk_entry kernelsu KernelSU "$KERNELSU_COMMIT" true)]"
+              ROOT_MATRIX="[$(mk_entry kernelsu KernelSU "$KERNELSU_COMMIT")]"
               ;;
             KernelSU-Next)
-              echo "root_flavor=next" >> "$GITHUB_OUTPUT"
-              emit root_commit "$NEXT_COMMIT"
-              ROOT_MATRIX="[$(mk_entry next KernelSU-Next "$NEXT_COMMIT" true)]"
+              ROOT_MATRIX="[$(mk_entry next KernelSU-Next "$NEXT_COMMIT")]"
               ;;
             BakaSU)
-              echo "root_flavor=bakasu" >> "$GITHUB_OUTPUT"
-              emit root_commit "$BAKASU_COMMIT"
-              ROOT_MATRIX="[$(mk_entry bakasu BakaSU "$BAKASU_COMMIT" true)]"
+              ROOT_MATRIX="[$(mk_entry bakasu BakaSU "$BAKASU_COMMIT")]"
               ;;
             SukiSU-Ultra)
-              echo "root_flavor=sukisu-ultra" >> "$GITHUB_OUTPUT"
-              emit root_commit "$SUKISU_ULTRA_COMMIT"
-              ROOT_MATRIX="[$(mk_entry sukisu-ultra SukiSU-Ultra "$SUKISU_ULTRA_COMMIT" true)]"
+              ROOT_MATRIX="[$(mk_entry sukisu-ultra SukiSU-Ultra "$SUKISU_ULTRA_COMMIT")]"
               ;;
             FinaSU)
               if [ "${{ inputs.use_susfs }}" = "false" ]; then
                 echo "ERROR: FinaSU requires SUSFS — re-run with SUSFS on." >&2
                 exit 1
               fi
-              echo "root_flavor=finasu" >> "$GITHUB_OUTPUT"
-              emit root_commit "$FINASU_COMMIT"
-              ROOT_MATRIX="[$(mk_entry finasu FinaSU "$FINASU_COMMIT" true)]"
+              ROOT_MATRIX="[$(mk_entry finasu FinaSU "$FINASU_COMMIT")]"
               ;;
             KowSU)
               if [ "${{ inputs.use_susfs }}" = "true" ]; then
                 echo "ERROR: KowSU does not work together with SUSFS — re-run with SUSFS off." >&2
                 exit 1
               fi
-              echo "root_flavor=kowsu" >> "$GITHUB_OUTPUT"
-              emit root_commit "$KOWSU_COMMIT"
-              ROOT_MATRIX="[$(mk_entry kowsu KowSU "$KOWSU_COMMIT" true)]"
+              ROOT_MATRIX="[$(mk_entry kowsu KowSU "$KOWSU_COMMIT")]"
               ;;
             "No Root")
-              echo "root_flavor=none" >> "$GITHUB_OUTPUT"
-              echo "root_commit=" >> "$GITHUB_OUTPUT"
-              ROOT_MATRIX='[{"root_flavor":"none","variant":"NoRoot","root_commit":""}]'
-              ROOT_MATRIX="[$(mk_entry none NoRoot "" true)]"
+              ROOT_MATRIX="[$(mk_entry none NoRoot "")]"
               ;;
             "All (KernelSU-Next + KernelSU + BakaSU)")
               # Fan out to all three root variants, each with its pinned commit.
-              ROOT_MATRIX="[$(mk_entry next KernelSU-Next "$NEXT_COMMIT" true),$(mk_entry kernelsu KernelSU "$KERNELSU_COMMIT" false),$(mk_entry bakasu BakaSU "$BAKASU_COMMIT" false)]"
-              echo "root_flavor=" >> "$GITHUB_OUTPUT"
-              echo "root_commit=" >> "$GITHUB_OUTPUT"
+              ROOT_MATRIX="[$(mk_entry next KernelSU-Next "$NEXT_COMMIT"),$(mk_entry kernelsu KernelSU "$KERNELSU_COMMIT"),$(mk_entry bakasu BakaSU "$BAKASU_COMMIT")]"
               ;;
             *)
               echo "ERROR: unknown root_flavor '${{ inputs.root_flavor }}'" >&2
@@ -471,8 +450,8 @@ jobs:
           echo "root_matrix=$ROOT_MATRIX" >> "$GITHUB_OUTPUT"
 
           # SUSFS per supported Android/kernel branch (gitlab simonpunk/susfs4ksu).
-          # Always emit the verified pinned SHA here; build.yml overrides to the
-          # latest branch tip per-variant when the root flavor is KernelSU-Next.
+          # Always emit the verified pinned SHA here; the SUSFS action resolves
+          # the latest branch tip per-variant when the root flavor is KernelSU-Next.
           declare -A SUSFS_BRANCHES=(
             [susfs_commit_android12_5_10]="gki-android12-5.10"
             [susfs_commit_android13_5_10]="gki-android13-5.10"
@@ -496,7 +475,7 @@ jobs:
           emit droidspaces_commit  "$(resolve_sha https://github.com/ravindu644/Droidspaces-OSS.git refs/heads/main)"
 
           echo "Resolved:"
-          env | grep -E '^(nomount_commit|kernelsu_commit|kernelsu_branch|root_commit|susfs_commit_|kernel_patches_commit|anykernel3_commit|droidspaces_commit)' | sort || true
+          env | grep -E '^(nomount_commit|kernelsu_commit|susfs_commit_|kernel_patches_commit|anykernel3_commit|droidspaces_commit)' | sort || true
 
       - name: Resolve manager builds for selected root flavor(s)
         id: manager
@@ -622,7 +601,7 @@ jobs:
           set -euo pipefail
           if [ "$EVENT" = "schedule" ] && [ -z "$REQUESTED" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"          # nightly: every family
-          elif [ "$REQUESTED" = "All" ] || [ "$REQUESTED" = "$CHOICE" ]; then
+          elif [ "${REQUESTED,,}" = "all" ] || [ "$REQUESTED" = "$CHOICE" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
@@ -920,7 +899,6 @@ jobs:
       root_flavor: ${{ matrix.root.root_flavor }}
       root_commit: ${{ matrix.root.root_commit }}
       variant: ${{ matrix.root.variant }}
-      ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
       brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
@@ -950,7 +928,6 @@ jobs:
       root_flavor: ${{ matrix.root.root_flavor }}
       root_commit: ${{ matrix.root.root_commit }}
       variant: ${{ matrix.root.variant }}
-      ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
       brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
@@ -980,7 +957,6 @@ jobs:
       root_flavor: ${{ matrix.root.root_flavor }}
       root_commit: ${{ matrix.root.root_commit }}
       variant: ${{ matrix.root.variant }}
-      ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
       brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
@@ -1010,7 +986,6 @@ jobs:
       root_flavor: ${{ matrix.root.root_flavor }}
       root_commit: ${{ matrix.root.root_commit }}
       variant: ${{ matrix.root.variant }}
-      ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
       brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
@@ -1040,7 +1015,6 @@ jobs:
       root_flavor: ${{ matrix.root.root_flavor }}
       root_commit: ${{ matrix.root.root_commit }}
       variant: ${{ matrix.root.variant }}
-      ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
       brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
@@ -1070,7 +1044,6 @@ jobs:
       root_flavor: ${{ matrix.root.root_flavor }}
       root_commit: ${{ matrix.root.root_commit }}
       variant: ${{ matrix.root.variant }}
-      ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
       brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
@@ -1100,7 +1073,6 @@ jobs:
       root_flavor: ${{ matrix.root.root_flavor }}
       root_commit: ${{ matrix.root.root_commit }}
       variant: ${{ matrix.root.variant }}
-      ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
       brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
@@ -1124,18 +1096,16 @@ jobs:
     with:
       config_file: .github/config/android17-6.18.json
       feature_set: ${{ needs.resolve-sources.outputs.feature_set }}
-      # simonpunk/susfs4ksu has no gki-android17-6.18 branch (19 branches, newest
-      # is gki-android16-6.12), so no SUSFS pin is emitted for this family. A
-      # SUSFS-enabled 6.18 dispatch therefore fails loudly in the SUSFS resolve
-      # step rather than quietly building without the patches. KernelSU-Next
-      # only for now: the 6.18 config is still marked a placeholder family.
-      susfs_commit: ''
+      # simonpunk/susfs4ksu has no gki-android17-6.18 branch, so 6.18 uses the
+      # gki-android16-6.12 SUSFS source: KernelSU-Next resolves its latest tip
+      # (like every other KernelSU-Next family), while the other flavors use
+      # their matching 6.12 pins.
+      susfs_commit: ${{ matrix.root.root_flavor == 'bakasu' && needs.resolve-sources.outputs.susfs_commit_android16_6_12_bakasu || (matrix.root.root_flavor == 'sukisu-ultra' && needs.resolve-sources.outputs.susfs_commit_android16_6_12_sukisu_ultra || needs.resolve-sources.outputs.susfs_commit_android16_6_12) }}
       nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}
       kernel_patches_commit: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
       root_flavor: ${{ matrix.root.root_flavor }}
       root_commit: ${{ matrix.root.root_commit }}
       variant: ${{ matrix.root.variant }}
-      ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
       brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
@@ -1200,7 +1170,7 @@ jobs:
       # what was built, one line per feature. Empty on resolve failure =
       # the features section is skipped, cards still post.
       DIGEST_FEATURES: ${{ needs.resolve-sources.outputs.feature_set }}
-      # release_type dispatch input ("CI"/"Nightly"/"Pre-Release"/"Release";
+      # release_type dispatch input ("CI"/"Pre-Release"/"Release";
       # empty on schedule): the digest cards carry the testing/flash
       # warning unless this is "Release".
       RELEASE_TYPE: ${{ inputs.release_type }}
@@ -1641,8 +1611,6 @@ jobs:
 
     env:
       GH_TOKEN: ${{ github.token }}
-    outputs:
-      new_tag: ${{ steps.tag.outputs.new_tag }}
     steps:
       - name: Validate Selected Builds
         run: |
@@ -1656,7 +1624,7 @@ jobs:
             local job_name="$2"
             local result="$3"
             
-            if [[ "$current_type" == "all" || "$current_type" == "$target" ]]; then
+            if [[ "${current_type,,}" == "all" || "$current_type" == "$target" ]]; then
               if [[ "$result" != "success" ]]; then
                 echo "Required job $job_name did not succeed (result: $result)"
                 failed=1
@@ -1678,7 +1646,7 @@ jobs:
           fi
 
       - name: Free Disk Space
-        uses: endersonmenezes/free-disk-space@v3 # Use @main for latest, @v3 for stable
+        uses: endersonmenezes/free-disk-space@v4 # Use @main for latest, @v3 for stable
         with:
           remove_android: true
           remove_dotnet: true
@@ -1689,7 +1657,7 @@ jobs:
           remove_packages_one_command: true
           remove_folders: "/usr/share/swift /usr/share/miniconda /usr/share/az* /usr/local/lib/node_modules /usr/local/share/chromium /usr/local/share/powershell /usr/local/julia /usr/local/aws-cli /usr/local/aws-sam-cli /usr/share/gradle"
           rm_cmd: "rmz" # Use 'rmz' for faster deletion (default: 'rm')
-          rmz_version: "3.1.1" # Required when rm_cmd is 'rmz'
+          rmz_version: "3.2.0" # Required when rm_cmd is 'rmz'
           testing: false
 
       - name: Checkout code
@@ -1738,94 +1706,6 @@ jobs:
           fi
 
           echo "release_title=$release_title" >> "$GITHUB_OUTPUT"
-
-      - name: Extract KernelSU Version Info
-        id: ksu_version
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-
-          KSU_REPO="https://github.com/pershoot/KernelSU-Next.git"
-          KSU_INPUT="dev-susfs"
-
-          # Try as branch first, fall back to commit
-          if git ls-remote --heads "$KSU_REPO" "$KSU_INPUT" | grep -q .; then
-            echo "Cloning KernelSU-Next from branch: $KSU_INPUT"
-            git clone --branch "$KSU_INPUT" "$KSU_REPO" /tmp/kernelsu-next
-            cd /tmp/kernelsu-next
-            KSUN_COMMIT=$(git rev-parse HEAD)
-          else
-            echo "Cloning KernelSU-Next from dev-susfs branch, then checking out commit: $KSU_INPUT"
-            git clone --branch dev-susfs "$KSU_REPO" /tmp/kernelsu-next
-            cd /tmp/kernelsu-next
-            git fetch --depth=50 origin "$KSU_INPUT"
-            git checkout "$KSU_INPUT"
-            KSUN_COMMIT="$KSU_INPUT"
-          fi
-
-          # The manager is built on the OFFICIAL KernelSU-Next repo
-          # (pershoot's workflows are all disabled). Find the official dev
-          # commit this fork's branch is synced with (merge-base of our
-          # branch vs official dev), then link the manager build run for
-          # that commit. pershoot's own dev branch is intentionally ignored.
-          retry() {
-            local n=0
-            until [ "$n" -ge 5 ]; do
-              "$@" && return 0
-              n=$((n+1))
-              echo "retry $n/5 failed for: $*" >&2
-              sleep 5
-            done
-            return 1
-          }
-
-          OFFICIAL_KSU_REPO="https://github.com/KernelSU-Next/KernelSU-Next.git"
-          retry git fetch "$OFFICIAL_KSU_REPO" dev
-          STOCK_COMMIT=$(git merge-base HEAD FETCH_HEAD)
-          echo "KSU Stock Commit (official sync point): $STOCK_COMMIT"
-
-          # Extract version info - anchored to the official sync point
-          # (STOCK_COMMIT), i.e. the commit the linked manager is built from.
-          # Mirrors pershoot c0a2c5fd: count the merge-base with origin, not
-          # the fork's extra commits, so the version shown in the release
-          # notes matches what the kernel reports and the manager displays.
-          COMMITS_COUNT=$(git rev-list --count "$STOCK_COMMIT")
-          BASE_VERSION=30000
-          KSU_VERSION=$((COMMITS_COUNT + BASE_VERSION))
-
-          # Extract git tag at the sync point
-          KSU_GIT_TAG=$(git describe --tags --abbrev=0 "$STOCK_COMMIT" 2>/dev/null || echo "no-tag")
-
-          MANAGER_RUN_ID=$(gh api "repos/KernelSU-Next/KernelSU-Next/actions/workflows/build-manager-ci.yml/runs?head_sha=${STOCK_COMMIT}" --jq '.workflow_runs[0].id // empty')
-          if [[ -n "${MANAGER_RUN_ID:-}" ]]; then
-            KSU_MANAGER="https://github.com/KernelSU-Next/KernelSU-Next/actions/runs/${MANAGER_RUN_ID}"
-            KSU_MANAGER_NOTE="built from stock dev commit ${STOCK_COMMIT:0:12} (exact match)"
-          else
-            # Validated up-front in resolve-sources; a release cannot proceed without
-            # the exact manager run. Fail rather than link a mismatched manager.
-            echo "ERROR: exact manager build no longer available for ${STOCK_COMMIT}" >&2
-            exit 1
-          fi
-
-          echo "Commits count: $COMMITS_COUNT"
-          echo "KSU Version: $KSU_VERSION"
-          echo "KSU Git Tag: $KSU_GIT_TAG"
-          echo "KSU Manager: $KSU_MANAGER"
-
-          # Exported for the release record; the notes themselves now come
-          # from the single release-notes-preview artifact (built by the
-          # notes-preview job from resolve-sources outputs).
-          {
-            echo "KSUN_BRANCH=$KSU_INPUT"
-            echo "KSUN_COMMIT=$KSUN_COMMIT"
-            echo "KSU_COMMITS_COUNT=$COMMITS_COUNT"
-            echo "KSU_VERSION=$KSU_VERSION"
-            echo "KSU_GIT_TAG=$KSU_GIT_TAG"
-            echo "KSU_MANAGER=$KSU_MANAGER"
-            echo "KSU_MANAGER_NOTE=${KSU_MANAGER_NOTE:-}"
-            echo "MANAGER_RUN_ID=$MANAGER_RUN_ID"
-          } >> "$GITHUB_ENV"
 
       - name: Download release notes (single source)
         uses: actions/download-artifact@v7
@@ -2088,7 +1968,6 @@ jobs:
           mode: kernel
         env:
           ROOT_FLAVOR: ${{ inputs.root_flavor }}
-          FEATURE_SET: ${{ needs.resolve-sources.outputs.feature_set }}
           MANAGER_LIST: ${{ needs.resolve-sources.outputs.manager_list }}
           ROOT_MATRIX: ${{ needs.resolve-sources.outputs.root_matrix }}
           IS_SCHEDULE: ${{ github.event_name == 'schedule' }}
@@ -2153,158 +2032,3 @@ jobs:
           path: release_body.md
           retention-days: 7
           if-no-files-found: warn
-
-  nightly-release:
-    # Do not recreate `nightly` from a failed run. `notes-preview` is
-    # if: always() so a build failure still renders notes; without the
-    # result check below that meant a failed resolve-sources would
-    # delete the existing nightly tag and republish it from a body
-    # rendered off empty/absent inputs.
-    if: >-
-      always() &&
-      needs.resolve-sources.result == 'success' &&
-      needs.notes-preview.result == 'success' &&
-      (github.event_name == 'schedule' || inputs.release_type == 'Nightly')
-    needs: [notes-preview, resolve-sources]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Download release notes preview
-        uses: actions/download-artifact@v7
-        with:
-          name: release-notes-preview
-          path: nightly
-
-      - name: Append nightly.link URL
-        run: |
-          {
-            echo ""
-            echo "- **Nightly artifacts:** https://nightly.link/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-            echo "- **Note:** kernels that built successfully this run are attached below; failed families are simply absent. The link above lists everything this run produced."
-          } >> nightly/release_body.md
-
-      # Publish-everything-that-built: download each family's AnyKernel3
-      # artifacts and attach them to the nightly release. A family whose
-      # builds all failed (or that was skipped) simply contributes nothing -
-      # the release still publishes with whatever succeeded. One
-      # download-artifact step per family, same as the release job: a single
-      # broad pattern silently truncates on runs this large
-      # (run 34015449465: 495/591 artifacts).
-      - name: Download AnyKernel3 (5.10 android12)
-        uses: actions/download-artifact@v7
-        with:
-          path: release-assets
-          pattern: '5.10.*-android12-*-AnyKernel3'
-          merge-multiple: false
-
-      - name: Download AnyKernel3 (5.10 android13)
-        uses: actions/download-artifact@v7
-        with:
-          path: release-assets
-          pattern: '5.10.*-android13-*-AnyKernel3'
-          merge-multiple: false
-
-      - name: Download AnyKernel3 (5.15 android13)
-        uses: actions/download-artifact@v7
-        with:
-          path: release-assets
-          pattern: '5.15.*-android13-*-AnyKernel3'
-          merge-multiple: false
-
-      - name: Download AnyKernel3 (5.15 android14)
-        uses: actions/download-artifact@v7
-        with:
-          path: release-assets
-          pattern: '5.15.*-android14-*-AnyKernel3'
-          merge-multiple: false
-
-      - name: Download AnyKernel3 (6.1 android14)
-        uses: actions/download-artifact@v7
-        with:
-          path: release-assets
-          pattern: '6.1.*-android14-*-AnyKernel3'
-          merge-multiple: false
-
-      - name: Download AnyKernel3 (6.6 android15)
-        uses: actions/download-artifact@v7
-        with:
-          path: release-assets
-          pattern: '6.6.*-android15-*-AnyKernel3'
-          merge-multiple: false
-
-      - name: Download AnyKernel3 (6.12 android16)
-        uses: actions/download-artifact@v7
-        with:
-          path: release-assets
-          pattern: '6.12.*-android16-*-AnyKernel3'
-          merge-multiple: false
-
-      - name: Download NoMount metamodule
-        uses: actions/download-artifact@v7
-        with:
-          path: release-assets
-          pattern: '*NoMount-Metamodule*'
-          merge-multiple: false
-
-      - name: Zip artifacts for Release
-        run: |
-          set -e
-          shopt -s nullglob
-          for dir in release-assets/*-AnyKernel3 release-assets/*NoMount-Metamodule; do
-            zip_name="${dir}.zip"
-            rm -f "$zip_name"
-            (cd "$dir" && zip -r -q -9 "../$(basename "$zip_name")" .)
-          done
-          find release-assets -maxdepth 1 -name "*.zip" 2>/dev/null | wc -l | xargs -I{} echo "{} zips ready"
-
-      - name: Replace nightly prerelease
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -e
-          gh release delete nightly --cleanup-tag -y || true
-          if git ls-remote --tags origin nightly | grep -q 'refs/tags/nightly'; then
-            git push --delete origin nightly || true
-          fi
-          gh release create nightly \
-            --target "${{ github.sha }}" \
-            --prerelease \
-            --title "Nightly (${{ github.ref_name }} $(date -u +%Y-%m-%d))" \
-            --notes-file nightly/release_body.md
-
-      # Sequential uploads with per-file retries, non-fatal per file: a
-      # single failed asset must not unpublish the nightly (the kernels it
-      # shipped are still valid for testers). Missing/failed counts land
-      # in the step summary instead. This runs AFTER the release exists.
-      - name: Upload kernel assets to nightly
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          shopt -s nullglob
-          files=(release-assets/*.zip)
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "No kernel artifacts this run; nightly published with notes only."
-            exit 0
-          fi
-          echo "Uploading ${#files[@]} kernel assets..."
-          failed=0
-          for f in "${files[@]}"; do
-            ok=false
-            for attempt in 1 2 3; do
-              if gh release upload nightly "$f" --clobber; then
-                ok=true
-                break
-              fi
-              echo "Attempt $attempt/3 failed for: $(basename "$f")" >&2
-              if [ "$attempt" -lt 3 ]; then sleep 10; fi
-            done
-            if [ "$ok" = false ]; then
-              echo "ERROR: giving up on $(basename "$f")" >&2
-              failed=$((failed + 1))
-            fi
-          done
-          echo "Nightly assets: uploaded $(( ${#files[@]} - failed )) / ${#files[@]}"
-          if [ "$failed" -ne 0 ]; then
-            echo "Nightly assets: failed uploads: $failed"
-          fi

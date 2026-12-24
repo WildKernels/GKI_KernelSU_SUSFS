@@ -40,12 +40,28 @@ runs:
           done
           return 1
         }
+        # A failed git clone leaves a partial destination behind; retry above
+        # would then fail with "already exists". Clear the target on every attempt.
+        retry_clone() { # dest url [extra git clone args...]
+          local dest="$1" url="$2"
+          shift 2
+          local n=0
+          until [ "$n" -ge 5 ]; do
+            rm -rf "$dest"
+            if git clone "$@" "$url" "$dest"; then
+              return 0
+            fi
+            n=$((n+1))
+            echo "clone retry $n/5 failed for: $url"
+            sleep 5
+          done
+          return 1
+        }
         retry curl -L https://storage.googleapis.com/git-repo-downloads/repo -o "${{ github.workspace }}/git-repo/repo"
         chmod +x "${{ github.workspace }}/git-repo/repo"
         echo "${{ github.workspace }}/git-repo" >> "$GITHUB_PATH"
 
-        if [ -d "${{ github.workspace }}/kernel_patches" ]; then rm -rf "${{ github.workspace }}/kernel_patches"; fi
-        retry git clone https://github.com/WildKernels/kernel_patches.git "${{ github.workspace }}/kernel_patches"
+        retry_clone "${{ github.workspace }}/kernel_patches" https://github.com/WildKernels/kernel_patches.git
         if [ -n "${{ inputs.kernel_patches_commit }}" ]; then
           # Same retry as the clone above: fetching a specific SHA is the call
           # most likely to need a second round trip, since upstreams that don't
@@ -55,8 +71,7 @@ runs:
           [ "$(git -C "${{ github.workspace }}/kernel_patches" rev-parse HEAD)" = "${{ inputs.kernel_patches_commit }}" ] || { echo "kernel_patches pin mismatch" >&2; exit 1; }
         fi
 
-        if [ -d "${{ github.workspace }}/AnyKernel3" ]; then rm -rf "${{ github.workspace }}/AnyKernel3"; fi
-        retry git clone https://github.com/WildKernels/AnyKernel3.git -b gki-2.0 "${{ github.workspace }}/AnyKernel3"
+        retry_clone "${{ github.workspace }}/AnyKernel3" https://github.com/WildKernels/AnyKernel3.git -b gki-2.0
         if [ -n "${{ inputs.anykernel3_commit }}" ]; then
           # Same retry as the clone above.
           retry git -C "${{ github.workspace }}/AnyKernel3" fetch --depth=1 origin "${{ inputs.anykernel3_commit }}"

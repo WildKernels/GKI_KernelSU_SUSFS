@@ -68,7 +68,7 @@ Recommended settings for a first build:
 
 | Input | Recommended value | Reason |
 | --- | --- | --- |
-| Release Type | `CI` | Runs the build without creating a numbered `rN` release. It still replaces the fork's `nightly` prerelease. |
+| Release Type | `CI` | Runs the build without creating a numbered `rN` release; artifacts stay on the Actions run. |
 | Use cache | `false` for the first build | Avoids creating cache releases while testing the fork. Enable it later to speed up repeat builds. |
 | Kernel Version | One exact family | Prevents an all-family fan-out. |
 | OS patch level | One unique date or `lts` | Selects one matrix row. A numeric sublevel can match multiple dates. |
@@ -168,7 +168,7 @@ Even `verified` is not a complete lockfile: the Android kernel branch, KernelSU-
 
 ### Release type
 
-- `CI` builds Actions artifacts and replaces the fork's `nightly` prerelease/tag with a link to that run. Use this mode for the single-family builds in this guide.
+- `CI` builds Actions artifacts and leaves them on the run without creating a release. Use this mode for the single-family builds in this guide.
 - `Pre-Release` creates the next numbered `rN` prerelease and uploads release assets when the workflow runs the all-family path.
 - `Release` creates the next numbered `rN` stable release and uploads release assets when the workflow runs the all-family path.
 

@@ -86,9 +86,35 @@ runs:
           exit 1
         fi
 
-        git clone --no-checkout "$repo" "$directory"
-        git -C "$directory" fetch --depth=1 origin "$expected_commit"
-        git -C "$directory" checkout --detach "$expected_commit"
+        # Retry transient network failures and clear any partial clone target
+        # before each attempt, otherwise a failed clone makes every retry fail
+        # with "already exists".
+        retry() {
+          local n=0
+          until [ "$n" -ge 5 ]; do
+            "$@" && return 0
+            n=$((n+1))
+            echo "retry $n/5 failed for: $*" >&2
+            sleep 5
+          done
+          return 1
+        }
+        clone_root() {
+          local n=0
+          until [ "$n" -ge 5 ]; do
+            rm -rf "$directory"
+            if git clone --no-checkout "$repo" "$directory"; then
+              return 0
+            fi
+            n=$((n+1))
+            echo "clone retry $n/5 failed for: $repo" >&2
+            sleep 5
+          done
+          return 1
+        }
+        clone_root
+        retry git -C "$directory" fetch --depth=1 origin "$expected_commit"
+        retry git -C "$directory" checkout --detach "$expected_commit"
         actual_commit="$(git -C "$directory" rev-parse HEAD)"
         if [ "$actual_commit" != "$expected_commit" ]; then
           echo "Root commit mismatch: expected $expected_commit, got $actual_commit." >&2

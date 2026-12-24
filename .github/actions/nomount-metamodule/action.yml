@@ -38,9 +38,32 @@ runs:
         source_dir="${RUNNER_TEMP}/nomount-module-source"
         module_dir="${RUNNER_TEMP}/nomount-metamodule"
         module_zip="${RUNNER_TEMP}/NoMount-${expected_commit}.zip"
-        git clone --no-checkout https://github.com/maxsteeel/nomount.git "$source_dir"
-        git -C "$source_dir" fetch --depth=1 origin "$expected_commit"
-        git -C "$source_dir" checkout --detach "$expected_commit"
+        retry() {
+          local n=0
+          until [ "$n" -ge 5 ]; do
+            "$@" && return 0
+            n=$((n+1))
+            echo "retry $n/5 failed for: $*" >&2
+            sleep 5
+          done
+          return 1
+        }
+        clone_nomount() {
+          local n=0
+          until [ "$n" -ge 5 ]; do
+            rm -rf "$source_dir"
+            if git clone --no-checkout https://github.com/maxsteeel/nomount.git "$source_dir"; then
+              return 0
+            fi
+            n=$((n+1))
+            echo "clone retry $n/5 failed for nomount" >&2
+            sleep 5
+          done
+          return 1
+        }
+        clone_nomount
+        retry git -C "$source_dir" fetch --depth=1 origin "$expected_commit"
+        retry git -C "$source_dir" checkout --detach "$expected_commit"
         actual_commit="$(git -C "$source_dir" rev-parse HEAD)"
         if [ "$actual_commit" != "$expected_commit" ]; then
           echo "NoMount module source mismatch: expected $expected_commit, got $actual_commit." >&2

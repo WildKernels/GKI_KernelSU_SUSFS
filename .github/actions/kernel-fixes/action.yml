@@ -143,13 +143,3 @@ runs:
         else
           echo "- EROFS LZ4 in-place decompression margin fix (+65): not applicable" >> "$SUMMARY_FILE"
         fi
-
-        if [[ "${SELINUX_HIDE_FIX:-not_applicable}" == patched:* ]]; then
-          echo "- selinux_hide.c 6.6+ pointer-bool fix: ${SELINUX_HIDE_FIX#patched:}" >> "$SUMMARY_FILE"
-        elif [ "${SELINUX_HIDE_FIX:-not_applicable}" = "not_needed" ]; then
-          echo "- selinux_hide.c 6.6+ pointer-bool fix: already patched / not needed" >> "$SUMMARY_FILE"
-        elif [ "${SELINUX_HIDE_FIX:-not_applicable}" = "skipped" ]; then
-          echo "- selinux_hide.c 6.6+ pointer-bool fix: skipped (<6.6)" >> "$SUMMARY_FILE"
-        else
-          echo "- selinux_hide.c 6.6+ pointer-bool fix: not applicable" >> "$SUMMARY_FILE"
-        fi

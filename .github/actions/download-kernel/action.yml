@@ -15,14 +15,6 @@ inputs:
     description: 'OS patch level (e.g. 2024-01)'
     required: true
 
-outputs:
-  deprecated_branch:
-    description: 'Whether the kernel branch is deprecated'
-    value: ${{ steps.sync.outputs.deprecated }}
-  tag_fallback:
-    description: 'Release tag used when the branch head was missing upstream'
-    value: ${{ steps.sync.outputs.tag_fallback }}
-
 runs:
   using: composite
   steps:
@@ -54,7 +46,6 @@ runs:
             echo "[!] Note: Branch ${FORMATTED_BRANCH} is considered deprecated."
             DEPRECATED=true
           fi
-          echo "deprecated=$DEPRECATED" >> $GITHUB_OUTPUT
           # Google retires old monthly heads entirely (neither live nor
           # deprecated/); the manifest still pins common to the dead
           # branch. Fall back to the latest immutable release tag so the
@@ -72,7 +63,6 @@ runs:
               echo "WARNING: no head or tag found for ${FORMATTED_BRANCH}; sync will likely fail." >&2
             fi
           fi
-          echo "tag_fallback=$TAG_FALLBACK" >> $GITHUB_OUTPUT
         }
 
         # Retry policy: googlesource periodically serves deprecated branches

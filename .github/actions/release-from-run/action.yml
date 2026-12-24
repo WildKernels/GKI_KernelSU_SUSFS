@@ -1,6 +1,15 @@
 name: 'Release From Existing Run'
 description: 'Build a release from the artifacts of a previous Build Kernels run, without rebuilding'
 
+inputs:
+  source_run_id:
+    description: 'Numeric run ID of the completed Build Kernels run to publish from'
+    required: true
+  release_type:
+    description: 'Release or Pre-Release'
+    required: false
+    default: Pre-Release
+
 runs:
   using: "composite"
   steps:
@@ -10,11 +19,16 @@ runs:
       env:
         GH_TOKEN: ${{ github.token }}
         SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        RELEASE_TYPE: ${{ inputs.release_type }}
       run: |
         set -euo pipefail
 
         if [[ ! "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]]; then
           echo "ERROR: source_run_id must be a numeric run id, got: '$SOURCE_RUN_ID'" >&2
+          exit 1
+        fi
+        if [[ "$RELEASE_TYPE" != "Release" && "$RELEASE_TYPE" != "Pre-Release" ]]; then
+          echo "ERROR: release_type must be 'Release' or 'Pre-Release', got: '$RELEASE_TYPE'" >&2
           exit 1
         fi
 
@@ -310,12 +324,18 @@ runs:
         fi
 
         uploaded=0
+        failed=0
         for f in "${files[@]}"; do
           if gh release upload "$TAG_NAME" "$f" --clobber >/dev/null 2>&1; then
             uploaded=$((uploaded + 1))
           else
-            echo "WARN: failed to upload $f" >&2
+            echo "ERROR: failed to upload $f" >&2
+            failed=$((failed + 1))
           fi
         done
         echo "Uploaded ${uploaded}/${#files[@]} assets to ${TAG_NAME}"
+        if [[ "$failed" -ne 0 || "$uploaded" -ne "${#files[@]}" ]]; then
+          echo "ERROR: ${failed} asset upload(s) failed for ${TAG_NAME}" >&2
+          exit 1
+        fi
         echo "Release: $(gh api "repos/${{ github.repository }}/releases/tags/${TAG_NAME}" --jq '.html_url')"

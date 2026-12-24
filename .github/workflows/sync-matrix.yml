@@ -171,7 +171,7 @@ jobs:
             REPLACED="${{ steps.sync.outputs.replaced }}"
             if [ -n "$REPLACED" ]; then
               REPLACED_BODY=$(printf '%s' "$REPLACED" | sed 's/; /\n- /g; s/^/- /')
-              PR_BODY=$(printf 'New monthly branches detected upstream, sublevels resolved from source:\n\n%s\n\n### Replaced rows\n\nOne row per sublevel: the new month supersedes these older rows, which were removed. If you need one of them back, say so here and it can be re-enabled as `"disabled": true` instead of being deleted.\n\n%s\n\nDead/retired branches need no action (tag fallback covers them).' "$BODY" "$REPLACED_BODY")
+              PR_BODY=$(printf 'New monthly branches detected upstream, sublevels resolved from source:\n\n%s\n\n### Replaced rows\n\nOne row per sublevel: the new month supersedes these older rows, which are marked `disabled: true` in the config (not deleted). If you need one of them back, say so here and the flag can be cleared.\n\n%s\n\nDead/retired branches need no action (tag fallback covers them).' "$BODY" "$REPLACED_BODY")
             else
               PR_BODY=$(printf 'New monthly branches detected upstream, sublevels resolved from source:\n\n%s\n\nNo rows were replaced: every new sublevel was unique.\n\nDead/retired branches need no action (tag fallback covers them).' "$BODY")
             fi
@@ -186,7 +186,7 @@ jobs:
             REPLACED="${{ steps.sync.outputs.replaced }}"
             if [ -n "$REPLACED" ]; then
               REPLACED_BODY=$(printf '%s' "$REPLACED" | sed 's/; /\n- /g; s/^/- /')
-              PR_BODY=$(printf 'New monthly branches detected upstream, sublevels resolved from source:\n\n%s\n\n### Replaced rows\n\nOne row per sublevel: the new month supersedes these older rows, which were removed. If you need one of them back, say so here and it can be re-enabled as `"disabled": true` instead of being deleted.\n\n%s\n\nDead/retired branches need no action (tag fallback covers them).' "$BODY" "$REPLACED_BODY")
+              PR_BODY=$(printf 'New monthly branches detected upstream, sublevels resolved from source:\n\n%s\n\n### Replaced rows\n\nOne row per sublevel: the new month supersedes these older rows, which are marked `disabled: true` in the config (not deleted). If you need one of them back, say so here and the flag can be cleared.\n\n%s\n\nDead/retired branches need no action (tag fallback covers them).' "$BODY" "$REPLACED_BODY")
             else
               PR_BODY=$(printf 'New monthly branches detected upstream, sublevels resolved from source:\n\n%s\n\nNo rows were replaced: every new sublevel was unique.\n\nDead/retired branches need no action (tag fallback covers them).' "$BODY")
             fi

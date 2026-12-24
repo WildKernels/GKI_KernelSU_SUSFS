@@ -11,11 +11,6 @@ on:
         description: "Feature Set"
         required: false
         type: string
-      ksu_branch:
-        description: "KernelSU branch or commit (empty = latest dev)"
-        required: false
-        type: string
-        default: ""
       susfs_commit:
         description: "SUSFS commit hash (empty = latest on auto-derived branch)"
         required: false
@@ -186,7 +181,6 @@ jobs:
       os_patch_level: ${{ matrix.os_patch_level }}
       variant: ${{ matrix.variant }}
       feature_set: ${{ inputs.feature_set }}
-      ksu_branch: ${{ inputs.ksu_branch }}
       susfs_commit: ${{ inputs.susfs_commit }}
       root_flavor: ${{ inputs.root_flavor }}
       root_commit: ${{ inputs.root_commit }}

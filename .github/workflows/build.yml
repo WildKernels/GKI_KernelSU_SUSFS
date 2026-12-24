@@ -27,10 +27,6 @@ on:
       feature_set:
         required: true
         type: string
-      ksu_branch:
-        required: false
-        type: string
-        default: ""
       susfs_commit:
         required: false
         type: string
@@ -249,14 +245,6 @@ jobs:
           python3 "${{ github.workspace }}/.github/scripts/append_fragment.py" \
             "${{ github.workspace }}/.github/fragments/disable-susfs-for-sukisu-ultra-without-susfs-feature.fragment" \
             --dest wild_defconfig.fragment --label disable-susfs-for-sukisu-ultra-without-susfs-feature
-      - name: Single manager for BakaSU (multi-manager off)
-        if: inputs.root_flavor == 'bakasu'
-        shell: bash
-        working-directory: ${{ github.workspace }}/kernel/common
-        run: |
-          python3 "${{ github.workspace }}/.github/scripts/append_fragment.py" \
-            "${{ github.workspace }}/.github/fragments/single-manager-for-bakasu-multi-manager-off.fragment" \
-            --dest wild_defconfig.fragment --label single-manager-for-bakasu-multi-manager-off
       - name: Single manager for SukiSU-Ultra (trim cert table)
         if: inputs.root_flavor == 'sukisu-ultra'
         uses: ./.github/actions/single-manager-for-sukisu-ultra-trim-cert-table
@@ -431,7 +419,6 @@ jobs:
         uses: ./.github/actions/clean-kernel-flags
 
       - name: Scan and collect patch rejects
-        id: scan
         if: always()
         uses: ./.github/actions/scan-patch-rejects
 
@@ -484,7 +471,7 @@ jobs:
           job_status: ${{ job.status }}
           file_name: ${{ steps.extract.outputs.file_name }}
           kernel_version: ${{ inputs.kernel_version }}
-          sublevel: ${{ inputs.sublevel }}
+          sublevel: ${{ steps.extract.outputs.sublevel }}
           android_version: ${{ inputs.android_version }}
           os_patch_level: ${{ inputs.os_patch_level }}
           variant: ${{ inputs.variant }}

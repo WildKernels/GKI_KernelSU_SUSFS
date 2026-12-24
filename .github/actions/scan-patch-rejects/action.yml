@@ -1,8 +1,5 @@
 name: 'Scan Patch Rejects'
-description: 'Collects .rej files into patch-rejects directory and outputs count'
-outputs:
-  rej_count:
-    value: ${{ steps.scan.outputs.rej_count }}
+description: 'Collects .rej files into patch-rejects directory'
 
 runs:
   using: composite
@@ -33,8 +30,6 @@ runs:
         done
 
         REJ_COUNT=${#FILTERED_REJS[@]}
-        echo "REJ_COUNT=$REJ_COUNT" >> "$GITHUB_ENV"
-        echo "rej_count=$REJ_COUNT" >> "$GITHUB_OUTPUT"
 
         if [ "$REJ_COUNT" -gt 0 ]; then
           for REJ in "${FILTERED_REJS[@]}"; do

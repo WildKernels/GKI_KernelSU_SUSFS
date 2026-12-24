@@ -17,10 +17,6 @@ inputs:
     description: 'KernelSU-Next commit to match (empty = resolve the dev tip)'
     required: false
     default: ''
-  next_susfs_commit:
-    description: 'pershoot KernelSU-Next dev-susfs commit to match (empty = resolve the dev-susfs tip)'
-    required: false
-    default: ''
   kernelsu_commit:
     description: 'tiann/KernelSU commit to match (empty = resolve the main tip)'
     required: false
@@ -56,9 +52,9 @@ runs:
         INPUT_ALL_FLAVORS: ${{ inputs.all_flavors }}
         INPUT_ALLOW_FALLBACK: ${{ inputs.allow_fallback }}
         INPUT_NEXT_COMMIT: ${{ inputs.next_commit }}
-        INPUT_NEXT_SUSFS_COMMIT: ${{ inputs.next_susfs_commit }}
         INPUT_KSU_COMMIT: ${{ inputs.kernelsu_commit }}
         INPUT_BAKASU_COMMIT: ${{ inputs.bakasu_commit }}
+        INPUT_ROOT_MATRIX: ${{ inputs.root_matrix }}
         INPUT_SUKISU_ULTRA_COMMIT: ${{ inputs.sukisu_ultra_commit }}
         INPUT_FINASU_COMMIT: ${{ inputs.finasu_commit }}
       run: |
@@ -150,7 +146,6 @@ runs:
           # Exact commit this flavor's kernel embeds (empty when called from
           # managers.yml, which pins through the individual *_commit inputs).
           mc="$(matrix_commit "$flavor")"
-          [[ "$flavor" == "next-susfs" ]] && mc="$(matrix_commit next)"
           case "$flavor" in
             next)
               owner="KernelSU-Next"; repo="KernelSU-Next"; wf="build-manager-ci.yml"
@@ -170,16 +165,6 @@ runs:
                   echo "no manager build for ${STOCK:0:12}; using the upstream base ${INPUT_NEXT_COMMIT:0:12} the kernel reports its version from" >&2
                   STOCK="$INPUT_NEXT_COMMIT"
                 fi
-              fi
-              ;;
-            next-susfs)
-              owner="pershoot"; repo="KernelSU-Next"; wf="build-manager-ci.yml"
-              branch="dev-susfs"; want="manager,manager-spoofed"
-              resolve_stock "${mc:-${INPUT_NEXT_SUSFS_COMMIT:-}}" kernelsu_next_susfs_commit https://github.com/pershoot/KernelSU-Next.git dev-susfs
-              if [[ -z "$STOCK" && -z "${INPUT_NEXT_SUSFS_COMMIT:-}" ]]; then
-                # pershoot fork unreachable: fall back to upstream dev-susfs tip.
-                echo "pershoot dev-susfs tip not found; trying upstream KernelSU-Next dev-susfs" >&2
-                STOCK="$(resolve_sha https://github.com/KernelSU-Next/KernelSU-Next.git refs/heads/dev-susfs)"
               fi
               ;;
             kernelsu)
@@ -224,16 +209,6 @@ runs:
 
           run_id="$(find_run "$owner" "$repo" "$wf" "$stock")"
           if [[ -z "$run_id" ]]; then
-            # The pershoot fork runs no manager CI at all, so a dev-susfs commit
-            # never has a run to match. Substituting a different commit here is
-            # exactly what made the manager report a different version than the
-            # kernel, so say so and let the source build own it.
-            if [[ "$flavor" == "next-susfs" ]]; then
-              echo "WARNING: no ${owner}/${repo} manager build for ${stock}; requires build_from_source at that exact commit" >&2
-              printf -v REC '{"flavor":"%s","owner":"%s","repo":"%s","source":"run","run_id":null,"stock":"%s","want":"%s","note":"no-ci-run"}' \
-                "$flavor" "$owner" "$repo" "$stock" "$want"
-              return 0
-            fi
             if [[ "$pinned" == "1" && "${INPUT_ALLOW_FALLBACK:-true}" != "true" ]]; then
               echo "ERROR: no ${owner}/${repo} manager build exists for pinned commit ${stock}" >&2
               exit 1
@@ -256,7 +231,7 @@ runs:
         echo "Root flavor: ${FLAVORS}" >&2
         LIST=""
         case "${FLAVORS}" in
-          All|All*)
+          [Aa][Ll][Ll]*)
             JOINED=""
             IFS=',' read -ra ALL_FLAVORS <<< "${INPUT_ALL_FLAVORS:-next,kernelsu,bakasu}"
             for f in "${ALL_FLAVORS[@]}"; do
@@ -268,7 +243,6 @@ runs:
             LIST=$(jq -c -n '[inputs]' <<< "$JOINED")
             ;;
           KernelSU-Next) resolve_one next; LIST=$(jq -c -n '[inputs]' <<< "$REC") ;;
-          KernelSU-Next-SUSFS) resolve_one next-susfs; LIST=$(jq -c -n '[inputs]' <<< "$REC") ;;
           KernelSU) resolve_one kernelsu; LIST=$(jq -c -n '[inputs]' <<< "$REC") ;;
           BakaSU) resolve_one bakasu; LIST=$(jq -c -n '[inputs]' <<< "$REC") ;;
           SukiSU-Ultra) resolve_one sukisu-ultra; LIST=$(jq -c -n '[inputs]' <<< "$REC") ;;
