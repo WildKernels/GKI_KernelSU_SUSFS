@@ -383,6 +383,7 @@ jobs:
           version: ${{ inputs.version }}
           kernel_version: ${{ inputs.kernel_version }}
           sublevel: ${{ steps.extract.outputs.sublevel }}
+          os_patch_level: ${{ inputs.os_patch_level }}
 
       - name: Apply Device-Specific Patches
         uses: ./.github/actions/apply-device-patches
