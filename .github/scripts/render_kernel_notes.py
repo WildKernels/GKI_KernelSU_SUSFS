@@ -38,7 +38,7 @@ if _kbv.lower() == "all" or "6.18" in _kbv:
     lines.append("> **android17-6.18 is experimental and needs testing.** It builds and holds the stock ABI (9,829 symbols compared, 0 differ) and has been boot-verified on the Nothing Phone (2a) (A142) with its stock ROM, but it is the newest GKI branch we ship and the least exercised: SUSFS there is a 6.12 to 6.18 port rather than an upstream branch, DroidSpaces runs without SysV IPC, and root/SUSFS behaviour is not broadly verified; other devices need their own stock module signing certificate. Back up your boot image before flashing and report what breaks: https://github.com/WildKernels/GKI_KernelSU_SUSFS/issues")
     lines.append("")
 lines.append("> [!NOTE]")
-lines.append("> **Built-in NoMount has been disabled in the kernel.** NoMount is now an opt-in LKM/metamodule; enable it explicitly if you want it.")
+lines.append("> **Built-in NoMount is now disabled in the kernel.** Use the opt-in NoMount LKM! Module found here: [maxsteeel/nomount](https://github.com/maxsteeel/nomount).")
 lines.append("")
 lines.append("## Root")
 lines.append("")
