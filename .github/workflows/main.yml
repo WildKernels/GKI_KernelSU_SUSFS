@@ -239,29 +239,27 @@ jobs:
           }
 
           # Audited pins. Used only when commit_mode=verified.
-          # Refreshed 2026-12-19 to each upstream branch tip.
+          # Refreshed 2026-12-23 to each upstream branch tip.
           # NoMount is deliberately NOT pinned: it is a module-side component
           # with no kernel contract, so it always tracks the dev tip even in
           # verified mode (see the nomount_commit emit below).
-          # KernelSU: official main tip (aa2bf79f, 2026-12-18, "fix(ksud): Fix
-          # GKI kernel version check logic"); its range since the old pin also
-          # touches kernel/feature/selinux_hide.c and kernel/policy/*, which the
-          # selinux_hide step patches.
-          PIN_KERNELSU="aa2bf79f14b2ccb416f6e9cf5cc7ff3d76210e15"
-          # BakaSU: official main tip (3048ad8f, 2026-12-19, "deps: Update
-          # cargo group in ksud (#717)"). The current SUSFS 50_add patches no
-          # longer reference fake_state, so the old 5-family link warning is
+          # KernelSU: official main tip (a142d896, 2026-12-23, "kernel: Select
+          # MO support by kernel version (#4121)").
+          PIN_KERNELSU="a142d89611cdc1accbb633da050fee30673f4a2b"
+          # BakaSU: official main tip (4ccbfff0, 2026-12-23, "manager: update
+          # translations from Weblate (#724)"). The current SUSFS 50_add patches
+          # no longer reference fake_state, so the old 5-family link warning is
           # gone.
-          PIN_BAKASU="3048ad8f707e6b72bb9f49da910a1a8e703f085a"
+          PIN_BAKASU="4ccbfff022d30158990098e915066f10dc273534"
           # SukiSU-Ultra: builtin tip (4bec532d, 2026-11-15, "bump Version
           # Number"). The repo's default branch (main) is used only for
           # SUSFS-off builds, which resolve it at run time rather than from this
           # pin.
           PIN_SUKISU_ULTRA="4bec532dd447e2852aa8932afa768255350c103a"
           # FinaSU: susfs-integrated fork of the tiann restructure; master tip
-          # 2021267c (2026-12-16, "kernel: Format the version range check in
-          # dynamic_manager").
-          PIN_FINASU="2021267c6a532ebe46354cfeb6211baf15919d13"
+          # 19ab34b1 (2026-12-21, "uapi: Restore upstream fastbootd and UID
+          # policy ioctl numbers").
+          PIN_FINASU="19ab34b16668c09dc62a544b1d6f500712c61807"
           # SUSFS (gitlab simonpunk/susfs4ksu): all seven gki-<family> branches
           # are at their 2026-12-18 tip ("KernelSU: fix seccomp_filter_release
           # WARN on 6.6 in disable_seccomp"), still SUSFS v2.4.0. No new
