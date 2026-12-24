@@ -126,16 +126,9 @@ on:
         description: "Render release notes preview only (skip all builds + release)"
         type: boolean
         default: false
-  # schedule:  # nightly automatic builds disabled - user opt-in via workflow_dispatch only
-  #   - cron: "0 5 * * 1" # Monday 12am EST (5am UTC)
-
 jobs:
-  # Fork gate (#328): scheduled (cron) runs only proceed when the repo sets
-  # the Actions variable ENABLE_SCHEDULED_BUILDS=true. Forks don't copy
-  # variables, so their inherited nightly+sync crons skip (no minutes burned);
-  # workflow_dispatch is unaffected. Upstream sets the variable to 'true'.
   resolve-sources:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.ENABLE_SCHEDULED_BUILDS == 'true')
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
       nomount_commit: ${{ steps.resolve.outputs.nomount_commit }}
@@ -181,8 +174,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Scheduled (nightly) runs carry no inputs; default them the same
-          # as the workflow_dispatch defaults below.
           PAGE_SIZE="${{ inputs.page_size || '4k' }}"
           KVER="${{ inputs.kernel_build_version || 'All' }}"
           [ "$PAGE_SIZE" = "16k" ] || exit 0
@@ -207,12 +198,7 @@ jobs:
           # Commit resolution mode. 'latest' (default) resolves branch tips at
           # run time via git ls-remote. 'verified' uses the audited pins below for
           # NoMount, kernelsu/bakasu roots, and SUSFS; KernelSU-Next stays latest.
-          # Scheduled (nightly) runs use latest by default.
-          if [ "${{ github.event_name }}" = "schedule" ]; then
-            COMMIT_MODE="${{ inputs.commit_mode || 'latest' }}"
-          else
-            COMMIT_MODE="${{ inputs.commit_mode || 'verified' }}"
-          fi
+          COMMIT_MODE="${{ inputs.commit_mode || 'verified' }}"
           echo "commit_mode=${COMMIT_MODE}"
 
           retry() {
@@ -329,14 +315,7 @@ jobs:
           # KernelSU-Next (next) always builds at latest.
           # With SUSFS off, every root tracks latest instead of pins:
           # SukiSU-Ultra follows main (builtin only matters for SUSFS builds).
-          # Scheduled runs default SUSFS on (all features on, see the
-          # feature_set computation) - a nightly is a full-featured build.
-          if [ "${{ github.event_name }}" = "schedule" ]; then
-            SCHED_SUSFS=true
-          else
-            SCHED_SUSFS="${{ inputs.use_susfs }}"
-          fi
-          if [ "$SCHED_SUSFS" = "true" ]; then
+          if [ "${{ inputs.use_susfs }}" = "true" ]; then
             KERNELSU_COMMIT="$(pick "$PIN_KERNELSU" https://github.com/tiann/KernelSU.git refs/heads/main)"
             BAKASU_COMMIT="$(pick "$PIN_BAKASU" https://github.com/Baka-SU/BakaSU.git refs/heads/main)"
             SUKISU_ULTRA_COMMIT="$(pick "$PIN_SUKISU_ULTRA" https://github.com/SukiSU-Ultra/SukiSU-Ultra.git refs/heads/builtin)"
@@ -402,10 +381,8 @@ jobs:
             printf '{"root_flavor":"%s","variant":"%s","root_commit":"%s"}' "$1" "$2" "$3"
           }
 
-          # On 'schedule' there are no inputs, so the default must be the exact
-          # label the "All" arm matches below — a bare 'All' fell through to *)
-          # and failed the whole job, yet the manager step's All* glob still
-          # matched, so the two steps disagreed. Keep these in sync.
+          # The default must be the exact label the "All" arm matches below.
+          # Keep these in sync.
           case "${{ inputs.root_flavor || 'All (KernelSU-Next + KernelSU + BakaSU)' }}" in
             KernelSU)
               ROOT_MATRIX="[$(mk_entry kernelsu KernelSU "$KERNELSU_COMMIT")]"
@@ -503,23 +480,13 @@ jobs:
           # SukiSU-Ultra, KowSU, FinaSU, or 'All' are all valid release targets ('No Root'
           # ships no manager).
 
-          # Scheduled (nightly) runs carry NO inputs - the use_* booleans are
-          # empty strings, not true - so read them with schedule defaults:
-          # every opt-out feature stays ON (matching dispatch defaults) except
-          # Perf and NoMount, which are opt-in and stay off for nightlies.
-          if [ "${{ github.event_name }}" = "schedule" ]; then
-            F_SUSFS=true;  F_NOMOUNT=false; F_BBG=true;  F_NET=true
-            F_DS=true;     F_USBA=true;    F_NTSYNC=true; F_PTRACE=true; F_UNICODE=true
-            F_PERF=false; F_MISC=true; F_BPF=true
-          else
-            F_SUSFS="${{ inputs.use_susfs }}";   F_NOMOUNT="${{ inputs.use_nomount }}"
-            F_BBG="${{ inputs.use_bbg }}";        F_NET="${{ inputs.use_net }}"
-            F_DS="${{ inputs.use_ds }}";          F_USBA="${{ inputs.use_usba }}"
-            F_NTSYNC="${{ inputs.use_ntsync }}"
-            F_PTRACE="${{ inputs.use_ptrace }}";  F_UNICODE="${{ inputs.use_unicode }}"
-            F_PERF="${{ inputs.use_perf }}"; F_MISC="${{ inputs.use_misc }}"
-            F_BPF="${{ inputs.use_bpf }}"
-          fi
+          F_SUSFS="${{ inputs.use_susfs }}";   F_NOMOUNT="${{ inputs.use_nomount }}"
+          F_BBG="${{ inputs.use_bbg }}";        F_NET="${{ inputs.use_net }}"
+          F_DS="${{ inputs.use_ds }}";          F_USBA="${{ inputs.use_usba }}"
+          F_NTSYNC="${{ inputs.use_ntsync }}"
+          F_PTRACE="${{ inputs.use_ptrace }}";  F_UNICODE="${{ inputs.use_unicode }}"
+          F_PERF="${{ inputs.use_perf }}"; F_MISC="${{ inputs.use_misc }}"
+          F_BPF="${{ inputs.use_bpf }}"
 
           FEATURES=""
           [ "$F_SUSFS" = "true" ] && FEATURES="${FEATURES}SUSFS+"
@@ -549,9 +516,7 @@ jobs:
     # configs exist before a single leg starts and the root flavour is
     # irrelevant.
     needs: resolve-sources
-    if: >-
-      (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
-      && !inputs.test_release_notes
+    if: ${{ !inputs.test_release_notes }}
     strategy:
       fail-fast: false
       matrix:
@@ -580,12 +545,9 @@ jobs:
         env:
           CHOICE: ${{ matrix.choice }}
           REQUESTED: ${{ inputs.kernel_build_version }}
-          EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          if [ "$EVENT" = "schedule" ] && [ -z "$REQUESTED" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"          # nightly: every family
-          elif [ "${REQUESTED,,}" = "all" ] || [ "$REQUESTED" = "$CHOICE" ]; then
+          if [ "${REQUESTED,,}" = "all" ] || [ "$REQUESTED" = "$CHOICE" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
@@ -805,9 +767,8 @@ jobs:
   build-nomount-module:
     needs: resolve-sources
     # NoMount is opt-in: this job only builds the LKM metamodule when the
-    # dispatch explicitly enables use_nomount. Scheduled runs carry no inputs,
-    # so they skip it.
-    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes"
+    # dispatch explicitly enables use_nomount.
+    if: ${{ !inputs.test_release_notes }}
     env:
       NOMOUNT_WANTED: ${{ inputs.use_nomount || false }}
     runs-on: ubuntu-latest
@@ -866,7 +827,7 @@ jobs:
       - resolve-sources
       - build-nomount-module
       - stock-configs
-    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.10.x-android12')"
+    if: "!inputs.test_release_notes && (inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.10.x-android12')"
     strategy:
       fail-fast: false
       matrix:
@@ -883,7 +844,7 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
-      brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
+      brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
@@ -895,7 +856,7 @@ jobs:
       - resolve-sources
       - build-nomount-module
       - stock-configs
-    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.10.x-android13')"
+    if: "!inputs.test_release_notes && (inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.10.x-android13')"
     strategy:
       fail-fast: false
       matrix:
@@ -912,7 +873,7 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
-      brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
+      brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
@@ -924,7 +885,7 @@ jobs:
       - resolve-sources
       - build-nomount-module
       - stock-configs
-    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.15.x-android13')"
+    if: "!inputs.test_release_notes && (inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.15.x-android13')"
     strategy:
       fail-fast: false
       matrix:
@@ -941,7 +902,7 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
-      brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
+      brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
@@ -953,7 +914,7 @@ jobs:
       - resolve-sources
       - build-nomount-module
       - stock-configs
-    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.15.x-android14')"
+    if: "!inputs.test_release_notes && (inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.15.x-android14')"
     strategy:
       fail-fast: false
       matrix:
@@ -970,7 +931,7 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
-      brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
+      brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
@@ -982,7 +943,7 @@ jobs:
       - resolve-sources
       - build-nomount-module
       - stock-configs
-    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.1.x-android14')"
+    if: "!inputs.test_release_notes && (inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.1.x-android14')"
     strategy:
       fail-fast: false
       matrix:
@@ -999,7 +960,7 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
-      brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
+      brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
@@ -1011,7 +972,7 @@ jobs:
       - resolve-sources
       - build-nomount-module
       - stock-configs
-    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.6.x-android15')"
+    if: "!inputs.test_release_notes && (inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.6.x-android15')"
     strategy:
       fail-fast: false
       matrix:
@@ -1028,7 +989,7 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
-      brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
+      brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
@@ -1040,7 +1001,7 @@ jobs:
       - resolve-sources
       - build-nomount-module
       - stock-configs
-    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.12.x-android16')"
+    if: "!inputs.test_release_notes && (inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.12.x-android16')"
     strategy:
       fail-fast: false
       matrix:
@@ -1057,7 +1018,7 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
-      brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
+      brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
@@ -1069,7 +1030,7 @@ jobs:
       - resolve-sources
       - build-nomount-module
       - stock-configs
-    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.18.x-android17')"
+    if: "!inputs.test_release_notes && (inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.18.x-android17')"
     strategy:
       fail-fast: false
       matrix:
@@ -1090,7 +1051,7 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
-      brand_name: ${{ github.event_name == 'schedule' && 'Wild' || inputs.brand_name }}
+      brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
@@ -1105,16 +1066,14 @@ jobs:
     # design: a Telegram outage must never fail a build.
     #
     # PATCH-DATE GATE (user request 2026-10-27): announce ONLY when the
-    # dispatch's Patch date is "All" (the no-filter default) or blank
-    # (schedule runs have no inputs). Any narrowed patch date - a single
-    # YYYY-MM, a kernel sublevel, an lts string - is a targeted/test build
-    # and posts nothing, in either group. GitHub string comparison is
-    # case-insensitive, so "All" here also matches all/ALL.
+    # dispatch's Patch date is "All" (the no-filter default) or blank.
+    # Any narrowed patch date is a targeted/test build and posts nothing.
+    # GitHub string comparison is case-insensitive, so "All" matches ALL.
     #
     # TEMPORARILY DISABLED: all Telegram build notifications are off for now.
     # Remove the leading "false &&" below to re-enable the existing gate.
     name: Telegram Announce
-    if: ${{ false && !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.ENABLE_SCHEDULED_BUILDS == 'true')) && (github.event_name != 'workflow_dispatch' || inputs.os_patch_level == '' || inputs.os_patch_level == 'All') }}
+    if: ${{ false && !cancelled() && github.event_name == 'workflow_dispatch' && (inputs.os_patch_level == '' || inputs.os_patch_level == 'All') }}
     needs:
       - resolve-sources
       - build-android12-5-10
@@ -1130,9 +1089,8 @@ jobs:
       TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
       # Release-only group: gets one combined "new release" card, ONLY on
-      # real Release dispatches (user request 2026-10-15) - testing/CI/
-      # nightly builds no longer post here. Chat id + forum topic id -
-      # edit here to re-route.
+      # real Release dispatches (user request 2026-10-15). Chat id + forum
+      # topic id - edit here to re-route.
       TG_TEST_CHAT: "-1002358137390"
       TG_TEST_TOPIC: "245705"
       # Component pins for the card's Root/Features block (release-notes
@@ -1148,13 +1106,12 @@ jobs:
       SUSFS_ANDROID15_6_6: ${{ needs.resolve-sources.outputs.susfs_commit_android15_6_6 }}
       SUSFS_ANDROID16_6_12: ${{ needs.resolve-sources.outputs.susfs_commit_android16_6_12 }}
       # The run's ACTUAL feature set (resolve-sources composes it from the
-      # dispatch toggles, or all-on for nightlies) - the card lists exactly
-      # what was built, one line per feature. Empty on resolve failure =
-      # the features section is skipped, cards still post.
+      # dispatch toggles) - the card lists exactly what was built, one line
+      # per feature. Empty on resolve failure = the features section is
+      # skipped, cards still post.
       DIGEST_FEATURES: ${{ needs.resolve-sources.outputs.feature_set }}
-      # release_type dispatch input ("CI"/"Pre-Release"/"Release";
-      # empty on schedule): the digest cards carry the testing/flash
-      # warning unless this is "Release".
+      # release_type dispatch input ("CI"/"Pre-Release"/"Release"): the
+      # digest cards carry the testing/flash warning unless this is "Release".
       RELEASE_TYPE: ${{ inputs.release_type }}
       # Local Bot API 10.x server (rich cards: real tables, styled button
       # rows, expandable quotes). Optional - without these secrets the job
@@ -1248,9 +1205,9 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          # Dispatch "Patch date" input (blank on schedule runs). The job-level
-          # if: already gates non-All values; this re-checks so a future edit to
-          # that gate can never leak a targeted patch-date build into the groups.
+          # Dispatch "Patch date" input. The job-level if: already gates
+          # non-All values; this re-checks so a future edit to that gate
+          # can never leak a targeted patch-date build into the groups.
           PATCH_LEVEL: ${{ inputs.os_patch_level }}
         run: |
           set -uo pipefail
@@ -1403,7 +1360,7 @@ jobs:
           # with a t.me button row per family + the all-artifacts button.
           # RELEASE-ONLY (user request 2026-10-15): this group hears about
           # a build only when release_type == "Release" - testing, CI,
-          # pre-release and nightly builds post nothing here (the per-family
+          # pre-release builds post nothing here (the per-family
           # topic cards in the announcement group still post every run).
           if [ "${RELEASE_TYPE}" = "Release" ] && [ -n "$TG_TEST_CHAT" ] && [ -n "$TG_TEST_TOPIC" ] && [ -n "$FAMILY_LINKS" ]; then
             # Release-only card: no testing warning is ever shown here.
@@ -1938,7 +1895,7 @@ jobs:
           exit "$failed"
 
   notes-preview:
-    if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.ENABLE_SCHEDULED_BUILDS == 'true'))
+    if: always() && github.event_name == 'workflow_dispatch'
     needs: [resolve-sources, build-android12-5-10, build-android13-5-10, build-android13-5-15, build-android14-5-15, build-android14-6-1, build-android15-6-6, build-android16-6-12, build-android17-6-18]
     runs-on: ubuntu-latest
     steps:
@@ -1952,15 +1909,14 @@ jobs:
           ROOT_FLAVOR: ${{ inputs.root_flavor }}
           MANAGER_LIST: ${{ needs.resolve-sources.outputs.manager_list }}
           ROOT_MATRIX: ${{ needs.resolve-sources.outputs.root_matrix }}
-          IS_SCHEDULE: ${{ github.event_name == 'schedule' }}
-          USE_SUSFS: ${{ inputs.use_susfs || (github.event_name == 'schedule' && true) || false }}
+          USE_SUSFS: ${{ inputs.use_susfs || false }}
           USE_NOMOUNT: ${{ inputs.use_nomount || false }}
-          USE_BBG: ${{ inputs.use_bbg || (github.event_name == 'schedule' && true) || false }}
-          USE_DS: ${{ inputs.use_ds || (github.event_name == 'schedule' && true) || false }}
-          USE_NET: ${{ inputs.use_net || (github.event_name == 'schedule' && true) || false }}
-          USE_NTSYNC: ${{ inputs.use_ntsync || (github.event_name == 'schedule' && true) || false }}
-          USE_PTRACE: ${{ inputs.use_ptrace || (github.event_name == 'schedule' && true) || false }}
-          USE_UNICODE: ${{ inputs.use_unicode || (github.event_name == 'schedule' && true) || false }}
+          USE_BBG: ${{ inputs.use_bbg || false }}
+          USE_DS: ${{ inputs.use_ds || false }}
+          USE_NET: ${{ inputs.use_net || false }}
+          USE_NTSYNC: ${{ inputs.use_ntsync || false }}
+          USE_PTRACE: ${{ inputs.use_ptrace || false }}
+          USE_UNICODE: ${{ inputs.use_unicode || false }}
           # The BPF stack is a real build step again (see build.yml), so drive the
           # feature line from the feature set the build actually ran with. Hard
           # coding this to 'true' is what made r23's notes claim "disabled" on
