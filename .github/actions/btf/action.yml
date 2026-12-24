@@ -10,11 +10,6 @@ inputs:
   sublevel:
     description: 'Kernel sublevel'
     required: true
-  os_patch_level:
-    description: 'OS patch level (lts or YYYY-MM)'
-    required: false
-    type: string
-    default: ''
 
 runs:
   using: 'composite'
@@ -159,8 +154,8 @@ runs:
         python3 "${{ github.workspace }}/.github/scripts/append_fragment.py" \
           "${{ github.workspace }}/.github/actions/btf/btf.fragment" \
           --dest wild_defconfig.fragment --label btf
-    - name: Apply FUSE-BPF backport (android12-5.10 lts)
-      if: inputs.version == 'android12-5.10' && inputs.os_patch_level == 'lts'
+    - name: Apply FUSE-BPF backport (android12-5.10)
+      if: inputs.version == 'android12-5.10'
       shell: bash
       working-directory: ${{ github.workspace }}/kernel/common
       run: |
