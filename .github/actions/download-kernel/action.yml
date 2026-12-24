@@ -30,6 +30,13 @@ runs:
         ANDROID_PART=$(echo "$VERSION" | cut -d- -f1)
         KERNEL_PART=$(echo "$VERSION" | cut -d- -f2)
         FORMATTED_BRANCH="${ANDROID_PART}-${KERNEL_PART}-${{ inputs.os_patch_level }}"
+        COMMON_URL="https://android.googlesource.com/kernel/common"
+
+        latest_branch_tag() {
+          git ls-remote --tags "$COMMON_URL" "refs/tags/${FORMATTED_BRANCH}_r*" 2>/dev/null \
+            | awk '{print $2}' | grep -v '\^{}$' | sed 's|refs/tags/||' \
+            | awk -F'_r' '{print $NF+0, $0}' | sort -k1,1n | tail -n 1 | cut -d' ' -f2-
+        }
 
         init_repo() {
           local depth="$1"
@@ -38,7 +45,7 @@ runs:
             depth_flag="--depth=${depth}"
           fi
           repo init -u https://android.googlesource.com/kernel/manifest -b common-${FORMATTED_BRANCH} ${depth_flag} || { echo "ERROR: repo init failed" >&2; return 1; }
-          REMOTE_BRANCH=$(git ls-remote https://android.googlesource.com/kernel/common ${FORMATTED_BRANCH}) || { echo "ERROR: git ls-remote failed" >&2; return 1; }
+          REMOTE_BRANCH=$(git ls-remote "$COMMON_URL" ${FORMATTED_BRANCH}) || { echo "ERROR: git ls-remote failed" >&2; return 1; }
           DEFAULT_MANIFEST_PATH=.repo/manifests/default.xml
           DEPRECATED=false
           if grep -q deprecated <<< "$REMOTE_BRANCH"; then
@@ -46,21 +53,21 @@ runs:
             echo "[!] Note: Branch ${FORMATTED_BRANCH} is considered deprecated."
             DEPRECATED=true
           fi
-          # Google retires old monthly heads entirely (neither live nor
-          # deprecated/); the manifest still pins common to the dead
-          # branch. Fall back to the latest immutable release tag so the
-          # build keeps working. Tags are never deleted.
-          TAG_FALLBACK=""
-          if [ "$DEPRECATED" = "false" ] && [ -z "$REMOTE_BRANCH" ]; then
-            LATEST_TAG=$(git ls-remote https://android.googlesource.com/kernel/common "refs/tags/${FORMATTED_BRANCH}_r*" 2>/dev/null | awk '{print $2}' | grep -v '\^{}$' | sed 's|refs/tags/||' | awk -F'_r' '{print $NF+0, $0}' | sort -n | tail -n 1 | cut -d' ' -f2- || true)
+          # Pin monthly branches to their newest published _rNN tag instead of
+          # the branch tip, which may include un-tagged merge commits. LTS
+          # stays on the branch tip so it tracks the newest merged LTS fixes.
+          TAG_PIN=""
+          if [[ "$FORMATTED_BRANCH" != *-lts ]]; then
+            LATEST_TAG=$(latest_branch_tag || true)
             if [ -n "$LATEST_TAG" ]; then
-              echo "[!] Note: Branch ${FORMATTED_BRANCH} head missing upstream; using tag ${LATEST_TAG}."
+              echo "[*] Pinning common to latest tag refs/tags/${LATEST_TAG} for ${FORMATTED_BRANCH}"
               # repo resolves revision as a branch name unless given a full
               # ref path, so pin the tag explicitly as refs/tags/... .
-              sed -i "/path=\"common\"/ s|revision=\"${FORMATTED_BRANCH}\"|revision=\"refs/tags/${LATEST_TAG}\"|" "$DEFAULT_MANIFEST_PATH"
-              TAG_FALLBACK="$LATEST_TAG"
+              sed -i "/path=\"common\"/ s|revision=\"[^\"]*\"|revision=\"refs/tags/${LATEST_TAG}\"|" "$DEFAULT_MANIFEST_PATH"
+              TAG_PIN="$LATEST_TAG"
             else
-              echo "WARNING: no head or tag found for ${FORMATTED_BRANCH}; sync will likely fail." >&2
+              echo "ERROR: no published _rNN tag found for ${FORMATTED_BRANCH}" >&2
+              return 1
             fi
           fi
         }
@@ -94,8 +101,9 @@ runs:
         REPO_SYNC_JOBS="${REPO_SYNC_JOBS:-16}"
         REPO_CHECKOUT_JOBS="${REPO_CHECKOUT_JOBS:-$(nproc)}"
         attempt=1
-        # Always shallow: the build only needs the branch tip. Deeper retries
-        # just download more data into a strained runner (slower + more disk).
+        # Always shallow: the build only needs the pinned tag revision. Deeper
+        # retries would just download more data into a strained runner
+        # (slower + more disk).
         DEPTHS=(1 1 1 1 1)
 
         # Applied via git's env-config mechanism (GIT_CONFIG_KEY/VALUE pairs,
@@ -126,14 +134,15 @@ runs:
           echo "Attempt $attempt/$MAX_RETRIES: initialize and sync kernel repository (depth=${CURRENT_DEPTH}, sync timeout $SYNC_TIMEOUT, stall abort: <1KB/s for 60s)..."
           df -h "$PWD" | tail -n +2 || true
           if init_repo "$CURRENT_DEPTH"; then
-            # Use minimal-shallow variant: current-branch, shallow init done above, reduce files downloaded
-            # Tag revisions are not fetched when --no-tags is set.
+            # Use minimal-shallow variant: current-branch, shallow init done
+            # above, reduce files downloaded. Monthly tags must be fetched;
+            # LTS tracks the branch tip and can skip tags.
             # GIT_CONFIG_* env vars (exported above) are inherited by repo's
             # inner git: the lowSpeed pair turns the zero-progress
             # deprecated-branch stall into a fast failure (~60s) instead of
             # idling until the 15m wall.
             SYNC_TAG_FLAGS="--no-tags"
-            if [ -n "$TAG_FALLBACK" ]; then SYNC_TAG_FLAGS=""; fi
+            if [ -n "$TAG_PIN" ]; then SYNC_TAG_FLAGS=""; fi
             # GKI manifests declare `sync-j="4"` themselves (that is where the
             # old hard-coded -j4 came from -- AOSP's default for every client,
             # not a CPU budget). repo caps concurrency at the project count, so
