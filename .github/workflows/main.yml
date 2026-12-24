@@ -79,9 +79,9 @@ on:
         type: boolean
         default: true
       use_nomount:
-        description: "NoMount"
+        description: "NoMount LKM metamodule (opt-in)"
         type: boolean
-        default: true
+        default: false
       use_bbg:
         description: "Baseband Guard"
         type: boolean
@@ -505,10 +505,10 @@ jobs:
 
           # Scheduled (nightly) runs carry NO inputs - the use_* booleans are
           # empty strings, not true - so read them with schedule defaults:
-          # every feature ON (matching the dispatch defaults) except Perf,
-          # which is opt-in on dispatch and stays off for nightlies.
+          # every opt-out feature stays ON (matching dispatch defaults) except
+          # Perf and NoMount, which are opt-in and stay off for nightlies.
           if [ "${{ github.event_name }}" = "schedule" ]; then
-            F_SUSFS=true;  F_NOMOUNT=true; F_BBG=true;  F_NET=true
+            F_SUSFS=true;  F_NOMOUNT=false; F_BBG=true;  F_NET=true
             F_DS=true;     F_USBA=true;    F_NTSYNC=true; F_PTRACE=true; F_UNICODE=true
             F_PERF=false; F_MISC=true; F_BPF=true
           else
@@ -804,14 +804,12 @@ jobs:
 
   build-nomount-module:
     needs: resolve-sources
-    # Scheduled (nightly) runs carry NO inputs at all - inputs.use_nomount is
-    # empty, not true - so the inner steps' `if: inputs.use_nomount` gates
-    # would skip everything and produce no metamodule artifact. Compute the
-    # effective flag once here and have the steps key off the job-level
-    # env instead of the raw input.
+    # NoMount is opt-in: this job only builds the LKM metamodule when the
+    # dispatch explicitly enables use_nomount. Scheduled runs carry no inputs,
+    # so they skip it.
     if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes"
     env:
-      NOMOUNT_WANTED: ${{ inputs.use_nomount || (github.event_name == 'schedule' && true) || false }}
+      NOMOUNT_WANTED: ${{ inputs.use_nomount || false }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -1956,7 +1954,7 @@ jobs:
           ROOT_MATRIX: ${{ needs.resolve-sources.outputs.root_matrix }}
           IS_SCHEDULE: ${{ github.event_name == 'schedule' }}
           USE_SUSFS: ${{ inputs.use_susfs || (github.event_name == 'schedule' && true) || false }}
-          USE_NOMOUNT: ${{ inputs.use_nomount || (github.event_name == 'schedule' && true) || false }}
+          USE_NOMOUNT: ${{ inputs.use_nomount || false }}
           USE_BBG: ${{ inputs.use_bbg || (github.event_name == 'schedule' && true) || false }}
           USE_DS: ${{ inputs.use_ds || (github.event_name == 'schedule' && true) || false }}
           USE_NET: ${{ inputs.use_net || (github.event_name == 'schedule' && true) || false }}
