@@ -391,13 +391,8 @@ jobs:
           version: ${{ inputs.version }}
           kernel_version: ${{ inputs.kernel_version }}
 
-      - name: Integrate NoMount
-        if: contains(inputs.feature_set, 'NoMount') || inputs.feature_set == 'All'
-        uses: ./.github/actions/nomount
-        with:
-          commit: ${{ inputs.nomount_commit }}
-          kernel_version: ${{ inputs.kernel_version }}
-
+      # In-kernel NoMount integration is disabled: NoMount now ships only as
+      # the LKM/metamodule built by the build-nomount-module job.
       - name: Apply Kernel Branding
         uses: ./.github/actions/apply-kernel-branding
         with:

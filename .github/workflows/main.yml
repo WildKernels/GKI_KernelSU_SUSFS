@@ -536,20 +536,6 @@ jobs:
           [ "$F_BPF" = "true" ] && FEATURES="${FEATURES}BPF+"
           echo "feature_set=${FEATURES%+}" >> "$GITHUB_OUTPUT"
 
-      - name: Clone shared source repos once
-        if: inputs.use_nomount && !inputs.test_release_notes
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p sources
-
-          # NoMount kernel sources at the resolved commit (pinned or dev tip)
-          git clone --no-checkout https://github.com/maxsteeel/nomount.git sources/nomount
-          git -C sources/nomount fetch --depth=1 origin "${{ steps.resolve.outputs.nomount_commit }}"
-          git -C sources/nomount checkout --detach "${{ steps.resolve.outputs.nomount_commit }}"
-          [ "$(git -C sources/nomount rev-parse HEAD)" = "${{ steps.resolve.outputs.nomount_commit }}" ] || \
-            { echo "NoMount clone HEAD mismatch" >&2; exit 1; }
-
   stock-configs:
     # Produces the stock GKI configs ONCE per family, before any build leg.
     #

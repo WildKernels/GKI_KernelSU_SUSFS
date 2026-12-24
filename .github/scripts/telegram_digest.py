@@ -448,8 +448,8 @@ def main() -> int:
                 flines2.append("- SUSFS")
                 rlines2.append("- **SUSFS**")
         if "nomount" in feats_on and (c := os.environ.get("NOMOUNT_COMMIT", "")):
-            flines2.append(f"- NoMount <a href=\"{nomount_url}{c}\">{esc(c[:7])}</a>")
-            rlines2.append(f"- **NoMount**: [{c[:7]}]({nomount_url}{c})")
+            flines2.append(f"- NoMount (LKM) <a href=\"{nomount_url}{c}\">{esc(c[:7])}</a>")
+            rlines2.append(f"- **NoMount (LKM)**: [{c[:7]}]({nomount_url}{c})")
         if "bbg" in feats_on and (c := os.environ.get("KERNEL_PATCHES_COMMIT", "")):
             flines2.append(f"- Baseband Guard <a href=\"{bbg_url}{c}\">{esc(c[:7])}</a>")
             rlines2.append(f"- **Baseband Guard**: [{c[:7]}]({bbg_url}{c})")

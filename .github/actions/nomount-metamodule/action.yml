@@ -1,5 +1,5 @@
 name: Build pinned NoMount metamodule
-description: Package a flashable NoMount metamodule from the exact kernel integration SHA
+description: Package a flashable NoMount LKM metamodule from the exact NoMount source SHA
 inputs:
   commit:
     description: 'Full immutable NoMount commit SHA'

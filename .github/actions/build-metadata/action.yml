@@ -46,14 +46,14 @@ runs:
 
         # NoMount is optional: only resolve its artifact when requested.
         # (nomount_commit input is always populated, so feature_set is the
-        # only reliable signal for whether NoMount was integrated.)
+        # only reliable signal for whether the NoMount metamodule was requested.)
         NOMOUNT_ENABLED="false"
         if [ "${{ contains(inputs.feature_set, 'NoMount') || inputs.feature_set == 'All' }}" = "true" ]; then
           NOMOUNT_ENABLED="true"
         fi
 
         if [ "$NOMOUNT_ENABLED" = "true" ]; then
-          METHOD="GKI source build with SHA-pinned root implementation, SUSFS, and NoMount"
+          METHOD="GKI source build with SHA-pinned root implementation, SUSFS, and NoMount metamodule"
           NOMOUNT_MODULE_COMMIT="${{ inputs.nomount_commit }}"
         else
           METHOD="GKI source build with SHA-pinned root implementation and SUSFS"

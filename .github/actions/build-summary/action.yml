@@ -58,7 +58,7 @@ runs:
         echo "SUMMARY_BASE=${SUMMARY_BASE}" >> "$GITHUB_ENV"
 
         # NoMount is optional (nomount_commit input is always populated, so
-        # feature_set is the only reliable signal for whether it was built).
+        # feature_set is the only reliable signal for whether the metamodule was requested).
         NOMOUNT_ENABLED="false"
         if [ "${{ contains(inputs.feature_set, 'NoMount') || inputs.feature_set == 'All' }}" = "true" ]; then
           NOMOUNT_ENABLED="true"
@@ -117,7 +117,7 @@ runs:
           echo "| **Root Commit** | ${ROOT_SHA} |"
           echo "| **SUSFS Version** | ${SUSFS_VER} |"
           echo "| **SUSFS Commit** | ${SUSFS_SHA} |"
-          echo "| **NoMount Commit** | ${NOMOUNT_SHA} |"
+          echo "| **NoMount Metamodule Commit** | ${NOMOUNT_SHA} |"
           echo "| **Feature Set** | ${{ inputs.feature_set }} |"
           echo "| **Variant** | ${{ inputs.variant }} |"
           echo "| **Page Size** | ${{ inputs.page_size }} |"
