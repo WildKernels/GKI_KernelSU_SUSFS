@@ -63,6 +63,16 @@ on:
         required: false
         type: boolean
         default: false
+      use_bore:
+        description: "Apply the BORE scheduler (false = stock scheduler, A/B boot tests)"
+        required: false
+        type: boolean
+        default: true
+      bore_variant:
+        description: "BORE patch generation for 6.6: 5.9.6 (default) or 5.1.0 (kABI-slot relocatable, boot-test A/B)"
+        required: false
+        type: string
+        default: "5.9.6"
       allow_version_mismatch:
         required: false
         type: boolean
@@ -290,7 +300,11 @@ jobs:
           sublevel: ${{ steps.extract.outputs.sublevel }}
 
       - name: DroidSpaces-OSS Patches
-        if: contains(inputs.feature_set, 'DS') || inputs.feature_set == 'All'
+        # 6.6 runs the DS-combo: bore's group_burst uses TS slots 3-5
+        # (packed 16B), DS's SYSVIPC gap-trick patch uses the pre-se
+        # alignment hole (no slots), so both coexist on every family.
+        if: >-
+          (contains(inputs.feature_set, 'DS') || inputs.feature_set == 'All')
         uses: ./.github/actions/droidspaces
         with:
           version: ${{ inputs.version }}
@@ -364,6 +378,16 @@ jobs:
           android_version: ${{ inputs.android_version }}
           sublevel: ${{ steps.extract.outputs.sublevel }}
           variant: ${{ inputs.variant }}
+
+      - name: Apply BORE Scheduler
+        # use_bore=false = stock CFS/EEVDF, for A/B boot-loop isolation.
+        if: inputs.use_bore != false
+        uses: ./.github/actions/bore
+        with:
+          kernel_version: ${{ inputs.kernel_version }}
+          android_version: ${{ inputs.android_version }}
+          sublevel: ${{ steps.extract.outputs.sublevel }}
+          variant: ${{ inputs.bore_variant || '5.9.6' }}
 
       # ON by default, and it is free on 5.15+. Measured against the branch
       # defconfigs: android13-5.15, android14-6.1, android15-6.6 and

@@ -53,6 +53,17 @@ on:
         description: "Keep stock KMI generation suffix in kernel version (fix #265)"
         type: boolean
         default: false
+      use_bore:
+        description: "Apply the BORE scheduler (false = stock CFS/EEVDF, for A/B boot tests)"
+        type: boolean
+        default: true
+      bore_variant:
+        description: "BORE patch generation for 6.6: 5.9.6 (default) or 5.1.0 (kABI-slot relocatable, boot-test A/B)"
+        type: choice
+        options:
+          - 5.9.6
+          - 5.1.0
+        default: 5.9.6
       commit_mode:
         description: "latest = branch tips, verified = audited pins"
         required: false
@@ -337,7 +348,7 @@ jobs:
           # (it can only ever run with SUSFS off — enforced below).
           KOWSU_COMMIT="$(resolve_sha https://github.com/KOWX712/KernelSU.git refs/heads/master)"
           emit kowsu_commit "$KOWSU_COMMIT"
-          if [ "$SCHED_SUSFS" = "true" ]; then
+          if [ "${{ inputs.use_susfs }}" = "true" ]; then
             NEXT_COMMIT="$(resolve_sha https://github.com/pershoot/KernelSU-Next.git refs/heads/dev-susfs)"
           else
             NEXT_COMMIT="$(resolve_sha https://github.com/KernelSU-Next/KernelSU-Next.git refs/heads/dev)"
@@ -349,7 +360,7 @@ jobs:
           # fork-only SHA with no manager CI behind it, and pairing a manager
           # from a different commit is what let a kernel reporting 33405 sit
           # next to a manager reporting 33442.
-          if [ "$SCHED_SUSFS" = "true" ]; then
+          if [ "${{ inputs.use_susfs }}" = "true" ]; then
             # Compare within the fork first: pershoot mirrors upstream dev, and
             # the path needs no owner:branch colon. Across-repo compare is the
             # fallback. curl with an explicit token on purpose -- `gh` is not
@@ -846,6 +857,8 @@ jobs:
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
+      use_bore: ${{ inputs.use_bore }}
+      bore_variant: ${{ inputs.bore_variant || '5.9.6' }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
@@ -875,6 +888,8 @@ jobs:
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
+      use_bore: ${{ inputs.use_bore }}
+      bore_variant: ${{ inputs.bore_variant || '5.9.6' }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
@@ -904,6 +919,8 @@ jobs:
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
+      use_bore: ${{ inputs.use_bore }}
+      bore_variant: ${{ inputs.bore_variant || '5.9.6' }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
@@ -933,6 +950,8 @@ jobs:
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
+      use_bore: ${{ inputs.use_bore }}
+      bore_variant: ${{ inputs.bore_variant || '5.9.6' }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
@@ -962,6 +981,8 @@ jobs:
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
+      use_bore: ${{ inputs.use_bore }}
+      bore_variant: ${{ inputs.bore_variant || '5.9.6' }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
@@ -991,6 +1012,8 @@ jobs:
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
+      use_bore: ${{ inputs.use_bore }}
+      bore_variant: ${{ inputs.bore_variant || '5.9.6' }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
@@ -1020,6 +1043,8 @@ jobs:
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
+      use_bore: ${{ inputs.use_bore }}
+      bore_variant: ${{ inputs.bore_variant || '5.9.6' }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
@@ -1053,6 +1078,8 @@ jobs:
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
+      use_bore: ${{ inputs.use_bore }}
+      bore_variant: ${{ inputs.bore_variant || '5.9.6' }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}

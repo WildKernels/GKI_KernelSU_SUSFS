@@ -160,7 +160,20 @@ runs:
       working-directory: ${{ github.workspace }}/kernel/common
       run: |
         set -euo pipefail
-        patch -p1 -N < ${{ github.action_path }}/patches/fuse-bpf-5.10/0001-fuse-bpf-backport-5.10.276.patch
+        PATCH="${{ github.action_path }}/patches/fuse-bpf-5.10/0001-fuse-bpf-backport-5.10.276.patch"
+        if patch -p1 --forward -f < "$PATCH" >/tmp/fuse-bpf-5.10.log 2>&1; then
+          echo "FUSE-BPF patch applied cleanly."
+        else
+          echo "FUSE-BPF patch had rejects (older 5.10 sublevel); repairing context-shifted hunks."
+          tail -40 /tmp/fuse-bpf-5.10.log
+        fi
+        python3 "${{ github.workspace }}/.github/scripts/fuse_bpf_5_10_fixup.py" .
+        while IFS= read -r -d '' rej; do
+          case "$rej" in
+            ./fs/fuse/dir.c.rej|./fs/fuse/file.c.rej|./fs/fuse/inode.c.rej) rm -f "$rej" ;;
+            *) echo "ERROR: unexpected FUSE-BPF reject file: $rej" >&2; exit 1 ;;
+          esac
+        done < <(find . -name '*.rej' -print0)
 
     - name: Enable FUSE-BPF Kernel Config
       # CONFIG_FUSE_BPF arrived after 5.10 - android12-5.10's fs/fuse/Kconfig has no
