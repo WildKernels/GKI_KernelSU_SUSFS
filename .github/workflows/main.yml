@@ -79,7 +79,7 @@ on:
         type: boolean
         default: true
       use_nomount:
-        description: "NoMount LKM metamodule (opt-in)"
+        description: "NoMount"
         type: boolean
         default: false
       use_bbg:
