@@ -80,17 +80,25 @@ runs:
           [ -n "$ovr" ] && echo "USB-Arsenal: repo fixup(s) for ${{ inputs.version }}: ${ovr}"
         fi
 
-        # Older android12-5.10 trees (5.10.43 through 5.10.160) predate the
-        # f_hid char-device refactor that upstream's 0003/0005 patches target.
-        # Detect that layout and use compatible full patches instead of
-        # partially applying the newer ones.
-        LEGACY_OVERRIDE="${{ github.action_path }}/patches/android12-5.10-legacy"
+        # Older 5.10 trees predate the f_hid char-device refactor that
+        # upstream's 0003/0005 patches target. Detect that layout and use
+        # compatible full patches instead of partially applying the newer ones.
+        LEGACY_OVERRIDE=""
         LEGACY_5_10=false
-        if [ "${{ inputs.version }}" = "android12-5.10" ] \
+        if { [ "${{ inputs.version }}" = "android12-5.10" ] || [ "${{ inputs.version }}" = "android13-5.10" ]; } \
            && [ -f drivers/usb/gadget/function/u_hid.h ] \
            && ! grep -q 'no_out_endpoint' drivers/usb/gadget/function/u_hid.h; then
           LEGACY_5_10=true
+          LEGACY_OVERRIDE="${{ github.action_path }}/patches/android12-5.10-legacy"
           echo "USB-Arsenal: legacy 5.10 f_hid layout detected - using compatibility patches"
+        fi
+        # Older android13-5.15 trees lack the struct device refactor that
+        # upstream's 0006 relies on (5.15.41/74); use the compatible cdev fix.
+        if [ "${{ inputs.version }}" = "android13-5.15" ] \
+           && [ -f drivers/usb/gadget/function/f_hid.c ] \
+           && ! grep -qE 'struct[[:space:]]+device[[:space:]]+dev;' drivers/usb/gadget/function/f_hid.c; then
+          LEGACY_OVERRIDE="${{ github.action_path }}/patches/android13-5.15-legacy"
+          echo "USB-Arsenal: legacy 5.15 f_hid layout detected - using compatibility patches"
         fi
 
         mapfile -t PATCHES < <(find "$SRC" -maxdepth 1 -name '*.patch' | sort)
@@ -114,7 +122,7 @@ runs:
         for p in "${PATCHES[@]}"; do
           name="$(basename "$p")"
           use="$p"
-          if [ "$LEGACY_5_10" = true ] && [ -f "$LEGACY_OVERRIDE/$name" ]; then
+          if [ -n "$LEGACY_OVERRIDE" ] && [ -f "$LEGACY_OVERRIDE/$name" ]; then
             use="$LEGACY_OVERRIDE/$name"
             echo "  using compatibility patch: $name"
           fi

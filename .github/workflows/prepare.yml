@@ -56,6 +56,11 @@ on:
         required: false
         type: boolean
         default: false
+      use_bore:
+        description: "Apply the BORE scheduler (false = stock scheduler, A/B boot tests)"
+        required: false
+        type: boolean
+        default: true
       allow_version_mismatch:
         description: "Force-load modules with mismatched symbol versions ( force check_version() to pass )"
         required: false
@@ -76,6 +81,11 @@ on:
         required: false
         type: string
         default: "4k"
+      bore_variant:
+        description: "BORE patch generation for 6.6: 5.9.6 (default) or 5.1.0 (kABI-slot relocatable, boot-test A/B)"
+        required: false
+        type: string
+        default: "5.9.6"
 
 jobs:
   generate-matrix:
@@ -190,6 +200,8 @@ jobs:
       droidspaces_commit: ${{ inputs.droidspaces_commit }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi }}
+      use_bore: ${{ inputs.use_bore }}
+      bore_variant: ${{ inputs.bore_variant || '5.9.6' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch }}
       page_size: ${{ inputs.page_size }}
       stock_config_artifact: stock-configs-${{ needs.generate-matrix.outputs.version_slug }}
