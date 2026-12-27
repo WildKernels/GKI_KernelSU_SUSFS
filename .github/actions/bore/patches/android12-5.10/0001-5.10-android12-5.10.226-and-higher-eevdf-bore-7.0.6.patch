@@ -1,5 +1,5 @@
 # BORE EEVDF scheduler backport for Android GKI android12-5.10
-# Variant: 5.10.177 and higher
+# Variant: 5.10.226 and higher
 #
 # Upstream BORE CPU scheduler:
 #   Burst-Oriented Response Enhancer (BORE)
