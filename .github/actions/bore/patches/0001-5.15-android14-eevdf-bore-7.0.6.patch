@@ -20,8 +20,7 @@
 #   Referenced KABI patterns from dikafarabian/workbench (portable 6.1 BORE),
 #   Bouteillepleine/kernel_patches, and Hipuu/OnePlus13-KernelBuilder.
 #
-# Plain unified diff (apply with patch -p1). The action removes the legacy
-# check_preempt_tick() wrapper after applying this patch on 5.15 trees.
+# Plain unified diff (apply with patch -p1).
 diff --git a/include/linux/rbtree_augmented.h b/include/linux/rbtree_augmented.h
 index d1c53e9d8..dfe28ea87 100644
 --- a/include/linux/rbtree_augmented.h
@@ -355,7 +354,7 @@ index 660d6d6d0..82a390548 100644
 +obj-$(CONFIG_SCHED_BORE) += bore.o
 diff --git a/kernel/sched/bore.c b/kernel/sched/bore.c
 new file mode 100644
-index 000000000..1ff0392c7
+index 000000000..e866dd411
 --- /dev/null
 +++ b/kernel/sched/bore.c
 @@ -0,0 +1,615 @@
@@ -1377,7 +1376,7 @@ index 7cf628747..bd1f37445 100644
  	P(se.avg.load_sum);
  	P(se.avg.runnable_sum);
 diff --git a/kernel/sched/fair.c b/kernel/sched/fair.c
-index e3ebeed2e..29204ca2b 100644
+index e3ebeed2e..a39ce85a0 100644
 --- a/kernel/sched/fair.c
 +++ b/kernel/sched/fair.c
 @@ -21,6 +21,7 @@
@@ -1742,8 +1741,7 @@ index e3ebeed2e..29204ca2b 100644
 +	struct sched_entity *curr = cfs_rq->curr;
 +	struct sched_entity *best = NULL;
 +	struct sched_entity *best_left = NULL;
- 
--	return __node_2_se(next);
++
 +	if (curr && (!curr->on_rq || !entity_eligible(cfs_rq, curr)))
 +		curr = NULL;
 +	best = curr;
@@ -1848,7 +1846,8 @@ index e3ebeed2e..29204ca2b 100644
 +			return left;
 +		}
 +	}
-+
+ 
+-	return __node_2_se(next);
 +	return se;
  }
  
@@ -2524,7 +2523,7 @@ index e3ebeed2e..29204ca2b 100644
  	/* return excess runtime on last dequeue */
  	return_cfs_rq_runtime(cfs_rq);
  
-@@ -4647,8 +5044,17 @@ dequeue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)
+@@ -4647,12 +5044,21 @@ dequeue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)
  	 */
  	if ((flags & (DEQUEUE_SAVE | DEQUEUE_MOVE)) != DEQUEUE_SAVE)
  		update_min_vruntime(cfs_rq);
@@ -2535,13 +2534,18 @@ index e3ebeed2e..29204ca2b 100644
 +	return true;
  }
  
-+/*
-+ * Preempt the current task with a newly woken task if needed:
-+ */
-+
  /*
   * Preempt the current task with a newly woken task if needed:
   */
+-static void
++
++/*
++ * Preempt the current task with a newly woken task if needed:
++ */
++static void __maybe_unused
+ check_preempt_tick(struct cfs_rq *cfs_rq, struct sched_entity *curr)
+ {
+ 	unsigned long ideal_runtime, delta_exec;
 @@ -4714,6 +5120,8 @@ void set_next_entity(struct cfs_rq *cfs_rq, struct sched_entity *se)
  		update_stats_wait_end(cfs_rq, se);
  		__dequeue_entity(cfs_rq, se);
@@ -3589,4 +3593,3 @@ index bbdd803c6..e8fc1a4d4 100644
 +extern u64 avg_vruntime(struct cfs_rq *cfs_rq);
  extern void init_rt_rq(struct rt_rq *rt_rq);
  extern void init_dl_rq(struct dl_rq *dl_rq);
- 

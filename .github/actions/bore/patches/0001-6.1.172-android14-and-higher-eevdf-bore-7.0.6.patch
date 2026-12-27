@@ -19,8 +19,7 @@
 #   Referenced KABI patterns from dikafarabian/workbench (portable 6.1 BORE),
 #   Bouteillepleine/kernel_patches, and Hipuu/OnePlus13-KernelBuilder.
 #
-# Plain unified diff (apply with patch -p1). The action removes the legacy
-# check_preempt_tick() wrapper after applying this patch on 6.1.172+ android14-6.1 trees (no-op).
+# Plain unified diff (apply with patch -p1).
 diff --git a/include/linux/sched.h b/include/linux/sched.h
 index 3bcb021..5ee9ae4 100644
 --- a/include/linux/sched.h
@@ -3631,4 +3630,3 @@ index d545b66..1c8668a 100644
 +extern u64 avg_vruntime(struct cfs_rq *cfs_rq);
  extern void init_rt_rq(struct rt_rq *rt_rq);
  extern void init_dl_rq(struct dl_rq *dl_rq);
- 
