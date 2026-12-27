@@ -48,15 +48,15 @@ runs:
               esac
               if [ "$AV" = "android12" ]; then
                 case "$RANGE" in
-                  lower)  URL=".github/actions/bore/patches/0001-5.10-android12-5.10.160-and-lower-eevdf-bore-7.0.6.patch" ;;
-                  middle) URL=".github/actions/bore/patches/0001-5.10-android12-5.10.168-eevdf-bore-7.0.6.patch" ;;
-                  upper)  URL=".github/actions/bore/patches/0001-5.10-android12-5.10.177-and-higher-eevdf-bore-7.0.6.patch" ;;
+                  lower)  URL=".github/actions/bore/patches/android12-5.10/0001-5.10-android12-5.10.160-and-lower-eevdf-bore-7.0.6.patch" ;;
+                  middle) URL=".github/actions/bore/patches/android12-5.10/0001-5.10-android12-5.10.168-eevdf-bore-7.0.6.patch" ;;
+                  upper)  URL=".github/actions/bore/patches/android12-5.10/0001-5.10-android12-5.10.177-and-higher-eevdf-bore-7.0.6.patch" ;;
                 esac
               else
                 case "$RANGE" in
-                  lower)  URL=".github/actions/bore/patches/0001-5.10-android13-5.10.160-and-lower-eevdf-bore-7.0.6.patch" ;;
-                  middle) URL=".github/actions/bore/patches/0001-5.10-android13-5.10.168-eevdf-bore-7.0.6.patch" ;;
-                  upper)  URL=".github/actions/bore/patches/0001-5.10-android13-5.10.177-and-higher-eevdf-bore-7.0.6.patch" ;;
+                  lower)  URL=".github/actions/bore/patches/android13-5.10/0001-5.10-android13-5.10.160-and-lower-eevdf-bore-7.0.6.patch" ;;
+                  middle) URL=".github/actions/bore/patches/android13-5.10/0001-5.10-android13-5.10.168-eevdf-bore-7.0.6.patch" ;;
+                  upper)  URL=".github/actions/bore/patches/android13-5.10/0001-5.10-android13-5.10.177-and-higher-eevdf-bore-7.0.6.patch" ;;
                 esac
               fi
             else
@@ -76,12 +76,12 @@ runs:
                   fi ;;
               esac
               case "$RANGE" in
-                lower)  URL=".github/actions/bore/patches/0001-5.15-android13-5.15.78-and-lower-eevdf-bore-7.0.6.patch" ;;
-                middle) URL=".github/actions/bore/patches/0001-5.15-android13-5.15.94-to-5.15.104-eevdf-bore-7.0.6.patch" ;;
-                upper)  URL=".github/actions/bore/patches/0001-5.15-android13-5.15.119-and-higher-eevdf-bore-7.0.6.patch" ;;
+                lower)  URL=".github/actions/bore/patches/android13-5.15/0001-5.15-android13-5.15.78-and-lower-eevdf-bore-7.0.6.patch" ;;
+                middle) URL=".github/actions/bore/patches/android13-5.15/0001-5.15-android13-5.15.94-to-5.15.104-eevdf-bore-7.0.6.patch" ;;
+                upper)  URL=".github/actions/bore/patches/android13-5.15/0001-5.15-android13-5.15.119-and-higher-eevdf-bore-7.0.6.patch" ;;
               esac
             else
-              URL=".github/actions/bore/patches/0001-5.15-android14-eevdf-bore-7.0.6.patch"
+              URL=".github/actions/bore/patches/android14-5.15/0001-5.15-android14-eevdf-bore-7.0.6.patch"
             fi
             URL_IS_LOCAL="true" ;;
           6.1)
@@ -96,16 +96,16 @@ runs:
                 fi ;;
             esac
             if [ "$NEW_61" = "1" ]; then
-              URL=".github/actions/bore/patches/0001-6.1.172-android14-and-higher-eevdf-bore-7.0.6.patch"
+              URL=".github/actions/bore/patches/android14-6.1/0001-6.1.172-android14-and-higher-eevdf-bore-7.0.6.patch"
             else
-              URL=".github/actions/bore/patches/0001-6.1.162-android14-and-lower-eevdf-bore-7.0.6.patch"
+              URL=".github/actions/bore/patches/android14-6.1/0001-6.1.162-android14-and-lower-eevdf-bore-7.0.6.patch"
             fi
             URL_IS_LOCAL="true" ;;
           6.6)
-            URL=".github/actions/bore/patches/0001-6.6-android15-eevdf-bore-7.0.6.patch"
+            URL=".github/actions/bore/patches/android15-6.6/0001-6.6-android15-eevdf-bore-7.0.6.patch"
             URL_IS_LOCAL="true" ;;
           6.12)
-            URL=".github/actions/bore/patches/0001-6.12-android16-eevdf-bore-7.0.6.patch"
+            URL=".github/actions/bore/patches/android16-6.12/0001-6.12-android16-eevdf-bore-7.0.6.patch"
             URL_IS_LOCAL="true" ;;
           6.18)
             NEW_618=1
@@ -119,9 +119,9 @@ runs:
                 fi ;;
             esac
             if [ "$NEW_618" = "1" ]; then
-              URL=".github/actions/bore/patches/0001-6.18.39-and-higher-eevdf-bore-7.0.6.patch"
+              URL=".github/actions/bore/patches/android17-6.18/0001-6.18.39-and-higher-eevdf-bore-7.0.6.patch"
             else
-              URL=".github/actions/bore/patches/0001-6.18.32-and-lower-eevdf-bore-7.0.6.patch"
+              URL=".github/actions/bore/patches/android17-6.18/0001-6.18.32-and-lower-eevdf-bore-7.0.6.patch"
             fi
             URL_IS_LOCAL="true" ;;
           *)
