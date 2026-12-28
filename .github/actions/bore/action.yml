@@ -47,15 +47,16 @@ runs:
                   fi ;;
               esac
               if [ "$AV" = "android12" ]; then
-                if [ "$RANGE" = "lower" ]; then
-                  URL=".github/actions/bore/patches/android12-5.10/0001-5.10-android12-5.10.160-and-lower-eevdf-bore-7.0.6.patch"
-                elif [ "$RANGE" = "middle" ]; then
-                  URL=".github/actions/bore/patches/android12-5.10/0001-5.10-android12-5.10.168-eevdf-bore-7.0.6.patch"
-                elif [ "$SUB" -le 218 ] 2>/dev/null; then
-                  URL=".github/actions/bore/patches/android12-5.10/0001-5.10-android12-5.10.177-to-5.10.218-eevdf-bore-7.0.6.patch"
-                else
-                  URL=".github/actions/bore/patches/android12-5.10/0001-5.10-android12-5.10.226-and-higher-eevdf-bore-7.0.6.patch"
-                fi
+                case "$SUB" in
+                  ''|lts|LTS|x|X)
+                    URL=".github/actions/bore/patches/android12-5.10/0001-5.10-android12-5.10.226-and-higher-cfs-bore-7.0.6.patch" ;;
+                  *)
+                    if [ "$SUB" -le 218 ] 2>/dev/null; then
+                      URL=".github/actions/bore/patches/android12-5.10/0001-5.10-android12-5.10.218-and-lower-cfs-bore-7.0.6.patch"
+                    else
+                      URL=".github/actions/bore/patches/android12-5.10/0001-5.10-android12-5.10.226-and-higher-cfs-bore-7.0.6.patch"
+                    fi ;;
+                esac
               else
                 case "$RANGE" in
                   lower)  URL=".github/actions/bore/patches/android13-5.10/0001-5.10-android13-5.10.160-and-lower-eevdf-bore-7.0.6.patch" ;;
