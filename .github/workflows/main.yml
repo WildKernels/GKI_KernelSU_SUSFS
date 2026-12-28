@@ -225,60 +225,59 @@ jobs:
           }
 
           # Audited pins. Used only when commit_mode=verified.
-          # Refreshed 2026-12-23 to each upstream branch tip.
+          # Refreshed 2026-12-28 to each upstream branch tip.
           # NoMount is deliberately NOT pinned: it is a module-side component
           # with no kernel contract, so it always tracks the dev tip even in
           # verified mode (see the nomount_commit emit below).
-          # KernelSU: official main tip (a142d896, 2026-12-23, "kernel: Select
-          # MO support by kernel version (#4121)").
-          PIN_KERNELSU="a142d89611cdc1accbb633da050fee30673f4a2b"
-          # BakaSU: official main tip (4ccbfff0, 2026-12-23, "manager: update
-          # translations from Weblate (#724)"). The current SUSFS 50_add patches
+          # KernelSU: official main tip (a3958a6a, 2026-12-28, "kernel: Preserve
+          # original SELinux callbacks across hook rollback (#4141)").
+          PIN_KERNELSU="a3958a6a5f0349feda5ee86e65cc95ad62e55f20"
+          # BakaSU: official main tip (177b0144, 2026-12-27, "manager: fix WebUI
+          # dark mode on Android < 10 (#737)"). The current SUSFS 50_add patches
           # no longer reference fake_state, so the old 5-family link warning is
           # gone.
-          PIN_BAKASU="4ccbfff022d30158990098e915066f10dc273534"
+          PIN_BAKASU="177b01445693d697d8d0bfb03b9a07debbdd9053"
           # SukiSU-Ultra: builtin tip (4bec532d, 2026-11-15, "bump Version
           # Number"). The repo's default branch (main) is used only for
           # SUSFS-off builds, which resolve it at run time rather than from this
           # pin.
           PIN_SUKISU_ULTRA="4bec532dd447e2852aa8932afa768255350c103a"
           # FinaSU: susfs-integrated fork of the tiann restructure; master tip
-          # 19ab34b1 (2026-12-21, "uapi: Restore upstream fastbootd and UID
-          # policy ioctl numbers").
-          PIN_FINASU="19ab34b16668c09dc62a544b1d6f500712c61807"
+          # 28f435b1 (2026-12-28, "ksud: Expose verified Zygisk state to module
+          # installers").
+          PIN_FINASU="28f435b1557d367438de92de08548660332f9ad0"
           # SUSFS (gitlab simonpunk/susfs4ksu): all seven gki-<family> branches
-          # are at their 2026-12-18 tip ("KernelSU: fix seccomp_filter_release
-          # WARN on 6.6 in disable_seccomp"), still SUSFS v2.4.0. No new
-          # CONFIG_KSU_SUSFS_* symbols vs the previous pins.
-          declare -A PIN_SUSFS=(
-            [susfs_commit_android12_5_10]="6f9968f20f0afa11a21f40ed159262c3b3881c73"
-            [susfs_commit_android13_5_10]="86dbc9443827a56581d2dbdfc3e271a227b00e60"
-            [susfs_commit_android13_5_15]="50603784323cff57fac4bd751429c6b7b88b83dd"
-            [susfs_commit_android14_5_15]="4a8bc82d268a92045e6102ba902790c8193b6bdf"
-            [susfs_commit_android14_6_1]="a660a45bb3c41394d62a91b505e003f0ee6c59f5"
-            [susfs_commit_android15_6_6]="5391c3b97e52e2b3554893cec6ee57f9f921dd61"
-            [susfs_commit_android16_6_12]="89d77f3575e626ee6ad9f820de5b8ee24ca87951"
+          # are at their 2026-12-28 tip ("kernel & KernelSU: Sync with
+          # upstream"). No new CONFIG_KSU_SUSFS_* symbols vs the previous pins.
+                    declare -A PIN_SUSFS=(
+            [susfs_commit_android12_5_10]="22cb310d506c77c81df6901724abf9fb28302690"
+            [susfs_commit_android13_5_10]="ff673efb2a5b76ac6ee936d0f426ff94d85580a8"
+            [susfs_commit_android13_5_15]="dda7ee78c6855d6ebb21bea169ec067ff5286885"
+            [susfs_commit_android14_5_15]="337dc484ecbb971aa897282b559c5fd76cd9f945"
+            [susfs_commit_android14_6_1]="8e40074a7961d44c71500c46957352da448a2030"
+            [susfs_commit_android15_6_6]="94986ea8c162e4ca55ca4be5f4853446cf66e257"
+            [susfs_commit_android16_6_12]="14492f40993cdca3264685c8358dadfbe920626a"
           )
           # BakaSU keeps its own SUSFS pin set (kept separate so it can diverge
           # again). Values = the same verified branch tips as PIN_SUSFS.
-          declare -A PIN_SUSFS_BAKASU=(
-            [susfs_commit_android12_5_10]="6f9968f20f0afa11a21f40ed159262c3b3881c73"
-            [susfs_commit_android13_5_10]="86dbc9443827a56581d2dbdfc3e271a227b00e60"
-            [susfs_commit_android13_5_15]="50603784323cff57fac4bd751429c6b7b88b83dd"
-            [susfs_commit_android14_5_15]="4a8bc82d268a92045e6102ba902790c8193b6bdf"
-            [susfs_commit_android14_6_1]="a660a45bb3c41394d62a91b505e003f0ee6c59f5"
-            [susfs_commit_android15_6_6]="5391c3b97e52e2b3554893cec6ee57f9f921dd61"
-            [susfs_commit_android16_6_12]="89d77f3575e626ee6ad9f820de5b8ee24ca87951"
+                    declare -A PIN_SUSFS_BAKASU=(
+            [susfs_commit_android12_5_10]="22cb310d506c77c81df6901724abf9fb28302690"
+            [susfs_commit_android13_5_10]="ff673efb2a5b76ac6ee936d0f426ff94d85580a8"
+            [susfs_commit_android13_5_15]="dda7ee78c6855d6ebb21bea169ec067ff5286885"
+            [susfs_commit_android14_5_15]="337dc484ecbb971aa897282b559c5fd76cd9f945"
+            [susfs_commit_android14_6_1]="8e40074a7961d44c71500c46957352da448a2030"
+            [susfs_commit_android15_6_6]="94986ea8c162e4ca55ca4be5f4853446cf66e257"
+            [susfs_commit_android16_6_12]="14492f40993cdca3264685c8358dadfbe920626a"
           )
           # SukiSU-Ultra keeps its own SUSFS pin set too (same starting values).
-          declare -A PIN_SUSFS_SUKISU_ULTRA=(
-            [susfs_commit_android12_5_10]="6f9968f20f0afa11a21f40ed159262c3b3881c73"
-            [susfs_commit_android13_5_10]="86dbc9443827a56581d2dbdfc3e271a227b00e60"
-            [susfs_commit_android13_5_15]="50603784323cff57fac4bd751429c6b7b88b83dd"
-            [susfs_commit_android14_5_15]="4a8bc82d268a92045e6102ba902790c8193b6bdf"
-            [susfs_commit_android14_6_1]="a660a45bb3c41394d62a91b505e003f0ee6c59f5"
-            [susfs_commit_android15_6_6]="5391c3b97e52e2b3554893cec6ee57f9f921dd61"
-            [susfs_commit_android16_6_12]="89d77f3575e626ee6ad9f820de5b8ee24ca87951"
+                    declare -A PIN_SUSFS_SUKISU_ULTRA=(
+            [susfs_commit_android12_5_10]="22cb310d506c77c81df6901724abf9fb28302690"
+            [susfs_commit_android13_5_10]="ff673efb2a5b76ac6ee936d0f426ff94d85580a8"
+            [susfs_commit_android13_5_15]="dda7ee78c6855d6ebb21bea169ec067ff5286885"
+            [susfs_commit_android14_5_15]="337dc484ecbb971aa897282b559c5fd76cd9f945"
+            [susfs_commit_android14_6_1]="8e40074a7961d44c71500c46957352da448a2030"
+            [susfs_commit_android15_6_6]="94986ea8c162e4ca55ca4be5f4853446cf66e257"
+            [susfs_commit_android16_6_12]="14492f40993cdca3264685c8358dadfbe920626a"
           )
 
           pick() { # pinned repo ref  -> pinned when verified, else latest
