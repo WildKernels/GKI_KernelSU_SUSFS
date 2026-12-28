@@ -863,15 +863,16 @@ index bf97cb190..736fbbb5f 100644
  	if (task_on_rq_queued(p)) {
  		/*
 diff --git a/kernel/sysctl.c b/kernel/sysctl.c
-index 2a675fb7e..b2a8bf557 100644
+index 2a675fb7e..aa7849c0c 100644
 --- a/kernel/sysctl.c
 +++ b/kernel/sysctl.c
-@@ -1743,7 +1743,68 @@ int proc_do_static_key(struct ctl_table *table, int write,
+@@ -1743,7 +1743,69 @@ int proc_do_static_key(struct ctl_table *table, int write,
  	return ret;
  }
  
 +#ifdef CONFIG_SCHED_BORE
 +#include <linux/sched/bore.h>
++static unsigned int __maybe_unused bore_maxval_2    =    2;
 +static unsigned int __maybe_unused bore_maxval_3    =    3;
 +static unsigned int __maybe_unused bore_maxval_63   =   63;
 +static unsigned int __maybe_unused bore_maxval_4095 = 4095;
@@ -895,7 +896,7 @@ index 2a675fb7e..b2a8bf557 100644
 +		.mode		= 0644,
 +		.proc_handler	= sched_burst_inherit_type_update_handler,
 +		.extra1		= SYSCTL_ZERO,
-+		.extra2		= SYSCTL_TWO,
++		.extra2		= &bore_maxval_2,
 +	},
 +	{
 +		.procname	= "sched_burst_smoothness",
