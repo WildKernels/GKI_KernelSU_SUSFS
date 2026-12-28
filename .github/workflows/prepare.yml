@@ -164,9 +164,6 @@ jobs:
           echo "version_slug=$(jq -r '.include[0].version' <<< "$FINAL" | tr '._' '-')" >> "$GITHUB_OUTPUT"
 
   build:
-    # The stock configs are produced by main.yml's standalone `stock-configs`
-    # job, which every family caller `needs:`, so they already exist by the
-    # time this reusable workflow is entered.
     needs: [generate-matrix]
     if: ${{ !cancelled() && needs.generate-matrix.result == 'success' }}
     strategy:
@@ -192,5 +189,4 @@ jobs:
       keep_kmi: ${{ inputs.keep_kmi }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch }}
       page_size: ${{ inputs.page_size }}
-      stock_config_artifact: stock-configs-${{ needs.generate-matrix.outputs.version_slug }}
     secrets: inherit
