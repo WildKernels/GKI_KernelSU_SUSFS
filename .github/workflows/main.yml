@@ -249,7 +249,7 @@ jobs:
           # SUSFS (gitlab simonpunk/susfs4ksu): all seven gki-<family> branches
           # are at their 2026-12-28 tip ("kernel & KernelSU: Sync with
           # upstream"). No new CONFIG_KSU_SUSFS_* symbols vs the previous pins.
-                    declare -A PIN_SUSFS=(
+          declare -A PIN_SUSFS=(
             [susfs_commit_android12_5_10]="22cb310d506c77c81df6901724abf9fb28302690"
             [susfs_commit_android13_5_10]="ff673efb2a5b76ac6ee936d0f426ff94d85580a8"
             [susfs_commit_android13_5_15]="dda7ee78c6855d6ebb21bea169ec067ff5286885"
@@ -260,7 +260,7 @@ jobs:
           )
           # BakaSU keeps its own SUSFS pin set (kept separate so it can diverge
           # again). Values = the same verified branch tips as PIN_SUSFS.
-                    declare -A PIN_SUSFS_BAKASU=(
+          declare -A PIN_SUSFS_BAKASU=(
             [susfs_commit_android12_5_10]="22cb310d506c77c81df6901724abf9fb28302690"
             [susfs_commit_android13_5_10]="ff673efb2a5b76ac6ee936d0f426ff94d85580a8"
             [susfs_commit_android13_5_15]="dda7ee78c6855d6ebb21bea169ec067ff5286885"
@@ -270,7 +270,7 @@ jobs:
             [susfs_commit_android16_6_12]="14492f40993cdca3264685c8358dadfbe920626a"
           )
           # SukiSU-Ultra keeps its own SUSFS pin set too (same starting values).
-                    declare -A PIN_SUSFS_SUKISU_ULTRA=(
+          declare -A PIN_SUSFS_SUKISU_ULTRA=(
             [susfs_commit_android12_5_10]="22cb310d506c77c81df6901724abf9fb28302690"
             [susfs_commit_android13_5_10]="ff673efb2a5b76ac6ee936d0f426ff94d85580a8"
             [susfs_commit_android13_5_15]="dda7ee78c6855d6ebb21bea169ec067ff5286885"
