@@ -198,6 +198,10 @@ runs:
       shell: bash
       working-directory: ${{ github.workspace }}/kernel/common
       run: |
+        FRAG="${{ github.workspace }}/.github/actions/bore/enable-bore.fragment"
+        if [ "${{ inputs.kernel_version }}" = "5.10" ] && [ "${{ inputs.android_version }}" = "android12" ]; then
+          FRAG="${{ github.workspace }}/.github/actions/bore/enable-bore-cfs.fragment"
+        fi
         python3 "${{ github.workspace }}/.github/scripts/append_fragment.py" \
-          "${{ github.workspace }}/.github/actions/bore/enable-bore.fragment" \
+          "$FRAG" \
           --dest wild_defconfig.fragment --label enable-bore
