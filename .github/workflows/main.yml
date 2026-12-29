@@ -882,11 +882,8 @@ jobs:
     # dispatch's Patch date is "All" (the no-filter default) or blank.
     # Any narrowed patch date is a targeted/test build and posts nothing.
     # GitHub string comparison is case-insensitive, so "All" matches ALL.
-    #
-    # TEMPORARILY DISABLED: all Telegram build notifications are off for now.
-    # Remove the leading "false &&" below to re-enable the existing gate.
     name: Telegram Announce
-    if: ${{ false && !cancelled() && github.event_name == 'workflow_dispatch' && (inputs.os_patch_level == '' || inputs.os_patch_level == 'All') }}
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && (inputs.os_patch_level == '' || inputs.os_patch_level == 'All') }}
     needs:
       - resolve-sources
       - build-android12-5-10
