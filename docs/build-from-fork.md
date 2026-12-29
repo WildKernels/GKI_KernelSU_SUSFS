@@ -43,17 +43,17 @@ The workflow currently exposes these families:
 | `6.6.x-android15` | Android 15 | 6.6 |
 | `6.12.x-android16` | Android 16 | 6.12 |
 
-The **OS patch level** field accepts one of the following:
+The **ACK release month** field accepts one of the following:
 
-- A patch date present in the selected family's config, such as `2025-01`.
-- A numeric Linux sublevel present in that config, such as `118`. A sublevel can occur under more than one patch date, in which case every matching row is built.
+- A release month present in the selected family's config, such as `2025-01`.
+- A numeric Linux sublevel present in that config, such as `118`. A sublevel can occur under more than one release month, in which case every matching row is built.
 - `lts`, which builds the current tip of that family's configured LTS branch.
 - `All`, which builds every configured row for the selected family.
 
-The matrix files under [`.github/config/`](../.github/config/) are the source of truth for available dates and sublevels. To guarantee one matrix row, select a unique patch date or `lts`; if you use a numeric sublevel, check the config first to confirm it occurs only once.
+The matrix files under [`.github/config/`](../.github/config/) are the source of truth for available dates and sublevels. To guarantee one matrix row, select a unique release month or `lts`; if you use a numeric sublevel, check the config first to confirm it occurs only once.
 
 > [!WARNING]
-> Do not leave **Kernel Version**, **OS patch level**, and **Root Flavor** set to `All` for a first test. Those defaults fan out across every exposed family, every matching matrix row, and all three root implementations, potentially creating hundreds of kernel jobs.
+> Do not leave **Kernel Version**, **ACK release month**, and **Root Flavor** set to `All` for a first test. Those defaults fan out across every exposed family, every matching matrix row, and all three root implementations, potentially creating hundreds of kernel jobs.
 
 ## 3. Run One Build in the GitHub UI
 
@@ -61,7 +61,7 @@ The matrix files under [`.github/config/`](../.github/config/) are the source of
 2. Select **Build Kernels**.
 3. Select **Run workflow**.
 4. Choose the branch containing your desired changes, normally `main`.
-5. Set a specific **Kernel Version**, **OS patch level**, and **Root Flavor**.
+5. Set a specific **Kernel Version**, **ACK release month**, and **Root Flavor**.
 6. Select **Run workflow**.
 
 Recommended settings for a first build:
@@ -71,7 +71,7 @@ Recommended settings for a first build:
 | Release Type | `CI` | Runs the build without creating a numbered `rN` release; artifacts stay on the Actions run. |
 | Use cache | `false` for the first build | Avoids creating cache releases while testing the fork. Enable it later to speed up repeat builds. |
 | Kernel Version | One exact family | Prevents an all-family fan-out. |
-| OS patch level | One unique date or `lts` | Selects one matrix row. A numeric sublevel can match multiple dates. |
+| ACK release month | One unique date or `lts` | Selects one matrix row. A numeric sublevel can match multiple dates. |
 | Kernel Branding | Your short brand name | Changes the kernel's local version string. |
 | Commit mode | `verified` | Uses the project's verified component pins where pins are supported. |
 | Root Flavor | One implementation | Produces one kernel instead of KernelSU-Next, KernelSU, and BakaSU builds. `SukiSU-Ultra`, `KowSU`, `FinaSU`, and `No Root` are opt-in only and are not part of `All`. `KowSU` cannot be combined with SUSFS; `FinaSU` requires SUSFS. |
@@ -87,7 +87,7 @@ Use:
 | Input | Value |
 | --- | --- |
 | Kernel Version | `6.6.x-android15` |
-| OS patch level | `lts` |
+| ACK release month | `lts` |
 | Commit mode | `verified` |
 | Root Flavor | `KernelSU` |
 
@@ -100,7 +100,7 @@ Use:
 | Input | Value |
 | --- | --- |
 | Kernel Version | `6.1.x-android14` |
-| OS patch level | `118` or `2025-01` |
+| ACK release month | `118` or `2025-01` |
 | Commit mode | `verified` |
 | Root Flavor | `KernelSU` |
 
@@ -122,7 +122,7 @@ gh workflow run main.yml \
   --ref main \
   -f release_type=CI \
   -f kernel_build_version=6.6.x-android15 \
-  -f os_patch_level=lts \
+  -f ack_release_month=lts \
   -f brand_name=MyKernel \
   -f commit_mode=verified \
   -f root_flavor=KernelSU
@@ -136,7 +136,7 @@ gh workflow run main.yml \
   --ref main \
   -f release_type=CI \
   -f kernel_build_version=6.1.x-android14 \
-  -f os_patch_level=118 \
+  -f ack_release_month=118 \
   -f brand_name=MyKernel \
   -f commit_mode=verified \
   -f root_flavor=KernelSU
@@ -250,13 +250,13 @@ If your fork's `main` contains custom commits, `--ff-only` will stop instead of 
 
 Enable workflows from the fork's **Actions** tab and confirm `main.yml` exists on the fork's default branch. You also need write access to the fork.
 
-### No target matches the patch level
+### No target matches the ACK release month
 
 Open the selected family's JSON file under [`.github/config/`](../.github/config/) and use an exact `date` or `sublevel` value. Not every family provides every sublevel, and `lts` only works where an LTS row is configured.
 
 ### The workflow creates more jobs than expected
 
-Cancel the run and check all three selectors. Use one **Kernel Version**, one **OS patch level**, and one **Root Flavor** rather than `All`.
+Cancel the run and check all three selectors. Use one **Kernel Version**, one **ACK release month**, and one **Root Flavor** rather than `All`.
 
 ### Release or cache steps fail with a permission error
 

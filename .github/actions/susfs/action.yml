@@ -18,8 +18,8 @@ inputs:
   kernel_version:
     description: 'Kernel version (e.g., 6.6)'
     required: true
-  os_patch_level:
-    description: 'OS patch level (e.g., 2024-07)'
+  ack_release_month:
+    description: 'ACK release month (e.g., 2024-07)'
     required: true
   sublevel:
     description: 'Kernel sublevel'
@@ -185,7 +185,7 @@ runs:
       with:
         version: ${{ inputs.version }}
         sublevel: ${{ inputs.sublevel }}
-        os_patch_level: ${{ inputs.os_patch_level }}
+        ack_release_month: ${{ inputs.ack_release_month }}
 
     # (susfs-revert-patches removed 2026-10-27: its only live step rewrote
     # `goto show_pad;`, a line SUSFS stopped emitting in ef16cbc (2026-05-10);

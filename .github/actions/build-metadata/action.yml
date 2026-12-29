@@ -17,7 +17,7 @@ inputs:
     required: true
   kernel_version:
     required: true
-  os_patch_level:
+  ack_release_month:
     required: true
   page_size:
     required: false
@@ -196,7 +196,7 @@ runs:
           --arg susfs_commit "${SUSFS_COMMIT:-N/A}" \
           --arg nomount_commit "${NOMOUNT_COMMIT:-N/A}" \
           --arg usba_commit "${USBA_COMMIT:-N/A}" \
-          --arg android_branch "${{ inputs.android_version }}-${{ inputs.kernel_version }}-${{ inputs.os_patch_level }}" \
+          --arg android_branch "${{ inputs.android_version }}-${{ inputs.kernel_version }}-${{ inputs.ack_release_month }}" \
           --arg kmi "${{ inputs.android_version }}-${{ inputs.kernel_version }}" \
           --arg page_size "${{ inputs.page_size }}" \
           --arg kernel_source_commit "${KERNEL_SOURCE_COMMIT:-N/A}" \

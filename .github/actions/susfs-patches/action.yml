@@ -7,8 +7,8 @@ inputs:
   sublevel:
     description: 'Kernel sublevel'
     required: true
-  os_patch_level:
-    description: 'OS patch level (e.g., 2024-07)'
+  ack_release_month:
+    description: 'ACK release month (e.g., 2024-07)'
     required: true
 
 runs:
@@ -109,7 +109,7 @@ runs:
               # regex and raised on every run, so this reshape never happened.
               python3 "${{ github.workspace }}/.github/scripts/susfs_fake_66_smaps.py" fs/proc/task_mmu.c apply
             fi
-            if [ "${{ inputs.sublevel }}" -le "30" ] && [ "${{ inputs.os_patch_level }}" = "2024-07" ]; then
+            if [ "${{ inputs.sublevel }}" -le "30" ] && [ "${{ inputs.ack_release_month }}" = "2024-07" ]; then
               echo "Adding __fold_filemap_fixup_entry stub for 2024-07 kernels"
               sed -i '/^#include <asm\/elf.h>$/i #ifndef __fold_filemap_fixup_entry\nstatic inline void __fold_filemap_fixup_entry(struct vma_iterator *iter, unsigned long *end) { }\n#endif /* __fold_filemap_fixup_entry */\n' fs/proc/task_mmu.c
             fi
@@ -236,7 +236,7 @@ runs:
         # SUSFS's OPEN_REDIRECT code unconditionally calls VMA_PAD_START(), which
         # only exists on GKI branches that carry Google's page-size-migration
         # feature (added to each android version's kernel/common branch at a
-        # different, sometime later, os_patch_level). Older os_patch_levels in
+        # different, sometime later, ack_release_month). Older ACK release months in
         # our build matrix predate it, so fall back to a no-padding definition
         # when the real header/macro isn't present. This is version-agnostic and
         # a no-op wherever the real header already provides it.

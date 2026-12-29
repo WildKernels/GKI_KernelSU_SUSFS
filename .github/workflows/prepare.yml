@@ -61,8 +61,8 @@ on:
         required: false
         type: boolean
         default: false
-      os_patch_level:
-        description: "Optional filter: patch date (YYYY-MM), kernel sublevel, lts (LTS branch), or all"
+      ack_release_month:
+        description: "Optional filter: ACK release branch month (YYYY-MM), kernel sublevel, lts (LTS branch), or all"
         required: false
         type: string
         default: ""
@@ -99,7 +99,7 @@ jobs:
         id: final
         shell: bash
         env:
-          INPUT_OS_PATCH_LEVEL: ${{ inputs.os_patch_level }}
+          INPUT_ACK_RELEASE_MONTH: ${{ inputs.ack_release_month }}
         run: |
           if [ ! -f "${{ inputs.config_file }}" ]; then
             echo "Error: Config file not found: ${{ inputs.config_file }}"
@@ -108,8 +108,8 @@ jobs:
 
           CONFIG_JSON=$(cat "${{ inputs.config_file }}" | jq -c .)
 
-          # Build { "include": [ {android_version:..., kernel_version:..., sublevel:..., os_patch_level:..., variant: ...}, ... ] }.
-          # An explicit patch-level filter keeps manual validation dispatches bounded.
+          # Build { "include": [ {android_version:..., kernel_version:..., sublevel:..., ack_release_month:..., variant: ...}, ... ] }.
+          # An explicit ACK release month filter keeps manual validation dispatches bounded.
           FINAL=$(jq -cn \
             --argjson cfg "$CONFIG_JSON" \
             --arg requested_variant "${{ inputs.variant }}" '
@@ -127,7 +127,7 @@ jobs:
                       android_version: $version_parts[0],
                       kernel_version: $version_parts[1],
                       sublevel: $item.sublevel,
-                      os_patch_level: $item.date,
+                      ack_release_month: $item.date,
                       variant: (if $requested_variant == "" then "Normal" else $requested_variant end)
                     }
                 ]
@@ -139,32 +139,32 @@ jobs:
                         android_version: $version_parts[0],
                         kernel_version: $version_parts[1],
                         sublevel: $item.sublevel,
-                        os_patch_level: $item.date,
+                        ack_release_month: $item.date,
                         variant: $item.variant
                       }
                   ] else [] end)
-                | unique_by([.android_version, .kernel_version, .sublevel, .os_patch_level, .variant])
+                | unique_by([.android_version, .kernel_version, .sublevel, .ack_release_month, .variant])
               )
             }')
 
-          SELECTED_PATCH_LEVEL="$(printf '%s' "$INPUT_OS_PATCH_LEVEL" | tr '[:upper:]' '[:lower:]')"
-          if [ "$SELECTED_PATCH_LEVEL" = "all" ]; then
-            SELECTED_PATCH_LEVEL=""
+          SELECTED_ACK_RELEASE_MONTH="$(printf '%s' "$INPUT_ACK_RELEASE_MONTH" | tr '[:upper:]' '[:lower:]')"
+          if [ "$SELECTED_ACK_RELEASE_MONTH" = "all" ]; then
+            SELECTED_ACK_RELEASE_MONTH=""
           fi
-          if [ -n "$SELECTED_PATCH_LEVEL" ]; then
+          if [ -n "$SELECTED_ACK_RELEASE_MONTH" ]; then
             FULL_FINAL="$FINAL"
-            FINAL=$(jq -c --arg patch_level "$SELECTED_PATCH_LEVEL" '
-              {include: [.include[] | select(.os_patch_level == $patch_level)]}
+            FINAL=$(jq -c --arg release_month "$SELECTED_ACK_RELEASE_MONTH" '
+              {include: [.include[] | select(.ack_release_month == $release_month)]}
             ' <<< "$FINAL")
             # No date matched -- try interpreting the value as a kernel sublevel
             if [ "$(jq '.include | length' <<< "$FINAL")" -eq 0 ]; then
-              FINAL=$(jq -c --arg sublevel "$SELECTED_PATCH_LEVEL" '
+              FINAL=$(jq -c --arg sublevel "$SELECTED_ACK_RELEASE_MONTH" '
                 {include: [.include[] | select(.sublevel == $sublevel)]}
               ' <<< "$FULL_FINAL")
             fi
           fi
           if [ "$(jq '.include | length' <<< "$FINAL")" -eq 0 ]; then
-            echo "Error: no build targets match patch level '${SELECTED_PATCH_LEVEL}'." >&2
+            echo "Error: no build targets match ACK release month '${SELECTED_ACK_RELEASE_MONTH}'." >&2
             exit 1
           fi
 
@@ -183,7 +183,7 @@ jobs:
       android_version: ${{ matrix.android_version }}
       kernel_version: ${{ matrix.kernel_version }}
       sublevel: ${{ matrix.sublevel }}
-      os_patch_level: ${{ matrix.os_patch_level }}
+      ack_release_month: ${{ matrix.ack_release_month }}
       variant: ${{ matrix.variant }}
       feature_set: ${{ inputs.feature_set }}
       susfs_commit: ${{ inputs.susfs_commit }}

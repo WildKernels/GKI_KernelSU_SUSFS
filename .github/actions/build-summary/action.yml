@@ -14,7 +14,7 @@ inputs:
     required: true
   android_version:
     required: true
-  os_patch_level:
+  ack_release_month:
     required: true
   variant:
     required: false
@@ -45,7 +45,7 @@ runs:
       run: |
         SUMMARY_BASE="${{ inputs.file_name }}"
         if [ -z "${SUMMARY_BASE}" ]; then
-          SUMMARY_BASE="${{ inputs.kernel_version }}.${{ inputs.sublevel }}-${{ inputs.android_version }}-${{ inputs.os_patch_level }}"
+          SUMMARY_BASE="${{ inputs.kernel_version }}.${{ inputs.sublevel }}-${{ inputs.android_version }}-${{ inputs.ack_release_month }}"
           VARIANT="${{ inputs.variant }}"
           if [ -n "${VARIANT}" ] && [ "${VARIANT}" != "Normal" ]; then
             SUMMARY_BASE="${SUMMARY_BASE}-${VARIANT}"
@@ -105,7 +105,7 @@ runs:
           echo "| Metric | Value |"
           echo "|--------|-------|"
           echo "| **Status** | ${STATUS} |"
-          echo "| **Kernel** | ${{ inputs.kernel_version }}.${{ inputs.sublevel }}-${{ inputs.android_version }}-${{ inputs.os_patch_level }} |"
+          echo "| **Kernel** | ${{ inputs.kernel_version }}.${{ inputs.sublevel }}-${{ inputs.android_version }}-${{ inputs.ack_release_month }} |"
           if [ -n "$KERNEL_VER_STR" ]; then
             echo "| **Version String** | \`${KERNEL_VER_STR}\` |"
           fi

@@ -13,7 +13,7 @@ inputs:
   sublevel:
     required: true
     type: string
-  os_patch_level:
+  ack_release_month:
     required: true
     type: string
 
