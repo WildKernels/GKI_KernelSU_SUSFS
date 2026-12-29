@@ -76,6 +76,14 @@ on:
         required: false
         type: string
         default: "4k"
+      source_date_epoch:
+        description: "UTC Unix epoch captured once at workflow start"
+        required: true
+        type: string
+      build_timestamp:
+        description: "UTC build timestamp string captured once at workflow start"
+        required: true
+        type: string
 
 jobs:
   generate-matrix:
@@ -185,6 +193,8 @@ jobs:
       kernel_patches_commit: ${{ inputs.kernel_patches_commit }}
       anykernel3_commit: ${{ inputs.anykernel3_commit }}
       droidspaces_commit: ${{ inputs.droidspaces_commit }}
+      source_date_epoch: ${{ inputs.source_date_epoch }}
+      build_timestamp: ${{ inputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch }}

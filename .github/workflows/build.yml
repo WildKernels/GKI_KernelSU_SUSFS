@@ -72,6 +72,14 @@ on:
         required: false
         type: string
         default: "4k"
+      source_date_epoch:
+        description: "UTC Unix epoch captured once at workflow start"
+        required: true
+        type: string
+      build_timestamp:
+        description: "UTC build timestamp string captured once at workflow start"
+        required: true
+        type: string
 
 jobs:
   build-gki:
@@ -126,10 +134,11 @@ jobs:
 
       - name: Initialize Config Fragment
         uses: ./.github/actions/initialize-config-fragment
-      - name: Set Build Timestamp from Kernel Commit
+      - name: Set Build Timestamp
         uses: ./.github/actions/set-build-timestamp-from-kernel-commit
         with:
-          os_patch_level: ${{ inputs.os_patch_level }}
+          source_date_epoch: ${{ inputs.source_date_epoch }}
+          build_timestamp: ${{ inputs.build_timestamp }}
       - name: Extract Sublevel and Set File Name
         id: extract
         uses: ./.github/actions/extract-sublevel-file-name

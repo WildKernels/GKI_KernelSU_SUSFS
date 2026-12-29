@@ -167,8 +167,28 @@ jobs:
       droidspaces_commit: ${{ steps.resolve.outputs.droidspaces_commit }}
       feature_set: ${{ steps.features.outputs.feature_set }}
       manager_list: ${{ steps.manager.outputs.manager_list }}
+      source_date_epoch: ${{ steps.timestamp.outputs.source_date_epoch }}
+      build_timestamp: ${{ steps.timestamp.outputs.build_timestamp }}
     steps:
-      - uses: actions/checkout@v7
+      - name: Capture build timestamp
+        id: timestamp
+        shell: bash
+        env:
+          RUN_STARTED_AT: ${{ github.run_started_at }}
+        run: |
+          set -euo pipefail
+          if [ -n "$RUN_STARTED_AT" ]; then
+            SOURCE_DATE_EPOCH="$(date -u -d "$RUN_STARTED_AT" +%s)"
+          else
+            SOURCE_DATE_EPOCH="$(date -u +%s)"
+          fi
+          BUILD_TIMESTAMP="$(date -u -d "@$SOURCE_DATE_EPOCH" '+%a %b %d %H:%M:%S UTC %Y')"
+          echo "source_date_epoch=$SOURCE_DATE_EPOCH" >> "$GITHUB_OUTPUT"
+          echo "build_timestamp=$BUILD_TIMESTAMP" >> "$GITHUB_OUTPUT"
+          echo "Build timestamp captured at workflow start: $BUILD_TIMESTAMP (epoch: $SOURCE_DATE_EPOCH)"
+
+      - name: Checkout Repository
+        uses: actions/checkout@v7
 
       - name: Validate page size selection
         shell: bash
@@ -628,6 +648,8 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
@@ -656,6 +678,8 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
@@ -684,6 +708,8 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
@@ -712,6 +738,8 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
@@ -740,6 +768,8 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
@@ -768,6 +798,8 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
@@ -796,6 +828,8 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
@@ -828,6 +862,8 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
       os_patch_level: ${{ inputs.os_patch_level || 'All' }}
