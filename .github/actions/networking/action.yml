@@ -13,8 +13,8 @@ inputs:
   sublevel:
     description: 'Kernel sublevel'
     required: true
-  os_patch_level:
-    description: 'OS patch level ("lts" selects the lts variant patches when present)'
+  ack_release_month:
+    description: 'ACK release month ("lts" selects the lts variant patches when present)'
     required: false
     default: ''
 

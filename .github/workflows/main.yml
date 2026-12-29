@@ -33,8 +33,8 @@ on:
           - 6.12.x-android16
           - 6.18.x-android17
         default: All
-      os_patch_level:
-        description: "Patch date (YYYY-MM), kernel sublevel, lts, or All (no filter)"
+      ack_release_month:
+        description: "ACK release branch month (YYYY-MM), kernel sublevel, lts, or All (no filter); selects the Android Common Kernel branch, not the device security patch level"
         required: true
         type: string
         default: All
@@ -167,8 +167,28 @@ jobs:
       droidspaces_commit: ${{ steps.resolve.outputs.droidspaces_commit }}
       feature_set: ${{ steps.features.outputs.feature_set }}
       manager_list: ${{ steps.manager.outputs.manager_list }}
+      source_date_epoch: ${{ steps.timestamp.outputs.source_date_epoch }}
+      build_timestamp: ${{ steps.timestamp.outputs.build_timestamp }}
     steps:
-      - uses: actions/checkout@v7
+      - name: Capture build timestamp
+        id: timestamp
+        shell: bash
+        env:
+          RUN_STARTED_AT: ${{ github.run_started_at }}
+        run: |
+          set -euo pipefail
+          if [ -n "$RUN_STARTED_AT" ]; then
+            SOURCE_DATE_EPOCH="$(date -u -d "$RUN_STARTED_AT" +%s)"
+          else
+            SOURCE_DATE_EPOCH="$(date -u +%s)"
+          fi
+          BUILD_TIMESTAMP="$(date -u -d "@$SOURCE_DATE_EPOCH" '+%a %b %d %H:%M:%S UTC %Y')"
+          echo "source_date_epoch=$SOURCE_DATE_EPOCH" >> "$GITHUB_OUTPUT"
+          echo "build_timestamp=$BUILD_TIMESTAMP" >> "$GITHUB_OUTPUT"
+          echo "Build timestamp captured at workflow start: $BUILD_TIMESTAMP (epoch: $SOURCE_DATE_EPOCH)"
+
+      - name: Checkout Repository
+        uses: actions/checkout@v7
 
       - name: Validate page size selection
         shell: bash
@@ -225,60 +245,59 @@ jobs:
           }
 
           # Audited pins. Used only when commit_mode=verified.
-          # Refreshed 2026-12-23 to each upstream branch tip.
+          # Refreshed 2026-12-28 to each upstream branch tip.
           # NoMount is deliberately NOT pinned: it is a module-side component
           # with no kernel contract, so it always tracks the dev tip even in
           # verified mode (see the nomount_commit emit below).
-          # KernelSU: official main tip (a142d896, 2026-12-23, "kernel: Select
-          # MO support by kernel version (#4121)").
-          PIN_KERNELSU="a142d89611cdc1accbb633da050fee30673f4a2b"
-          # BakaSU: official main tip (4ccbfff0, 2026-12-23, "manager: update
-          # translations from Weblate (#724)"). The current SUSFS 50_add patches
+          # KernelSU: official main tip (a3958a6a, 2026-12-28, "kernel: Preserve
+          # original SELinux callbacks across hook rollback (#4141)").
+          PIN_KERNELSU="a3958a6a5f0349feda5ee86e65cc95ad62e55f20"
+          # BakaSU: official main tip (177b0144, 2026-12-27, "manager: fix WebUI
+          # dark mode on Android < 10 (#737)"). The current SUSFS 50_add patches
           # no longer reference fake_state, so the old 5-family link warning is
           # gone.
-          PIN_BAKASU="4ccbfff022d30158990098e915066f10dc273534"
+          PIN_BAKASU="177b01445693d697d8d0bfb03b9a07debbdd9053"
           # SukiSU-Ultra: builtin tip (4bec532d, 2026-11-15, "bump Version
           # Number"). The repo's default branch (main) is used only for
           # SUSFS-off builds, which resolve it at run time rather than from this
           # pin.
           PIN_SUKISU_ULTRA="4bec532dd447e2852aa8932afa768255350c103a"
           # FinaSU: susfs-integrated fork of the tiann restructure; master tip
-          # 19ab34b1 (2026-12-21, "uapi: Restore upstream fastbootd and UID
-          # policy ioctl numbers").
-          PIN_FINASU="19ab34b16668c09dc62a544b1d6f500712c61807"
+          # 28f435b1 (2026-12-28, "ksud: Expose verified Zygisk state to module
+          # installers").
+          PIN_FINASU="28f435b1557d367438de92de08548660332f9ad0"
           # SUSFS (gitlab simonpunk/susfs4ksu): all seven gki-<family> branches
-          # are at their 2026-12-18 tip ("KernelSU: fix seccomp_filter_release
-          # WARN on 6.6 in disable_seccomp"), still SUSFS v2.4.0. No new
-          # CONFIG_KSU_SUSFS_* symbols vs the previous pins.
+          # are at their 2026-12-28 tip ("kernel & KernelSU: Sync with
+          # upstream"). No new CONFIG_KSU_SUSFS_* symbols vs the previous pins.
           declare -A PIN_SUSFS=(
-            [susfs_commit_android12_5_10]="6f9968f20f0afa11a21f40ed159262c3b3881c73"
-            [susfs_commit_android13_5_10]="86dbc9443827a56581d2dbdfc3e271a227b00e60"
-            [susfs_commit_android13_5_15]="50603784323cff57fac4bd751429c6b7b88b83dd"
-            [susfs_commit_android14_5_15]="4a8bc82d268a92045e6102ba902790c8193b6bdf"
-            [susfs_commit_android14_6_1]="a660a45bb3c41394d62a91b505e003f0ee6c59f5"
-            [susfs_commit_android15_6_6]="5391c3b97e52e2b3554893cec6ee57f9f921dd61"
-            [susfs_commit_android16_6_12]="89d77f3575e626ee6ad9f820de5b8ee24ca87951"
+            [susfs_commit_android12_5_10]="22cb310d506c77c81df6901724abf9fb28302690"
+            [susfs_commit_android13_5_10]="ff673efb2a5b76ac6ee936d0f426ff94d85580a8"
+            [susfs_commit_android13_5_15]="dda7ee78c6855d6ebb21bea169ec067ff5286885"
+            [susfs_commit_android14_5_15]="337dc484ecbb971aa897282b559c5fd76cd9f945"
+            [susfs_commit_android14_6_1]="8e40074a7961d44c71500c46957352da448a2030"
+            [susfs_commit_android15_6_6]="94986ea8c162e4ca55ca4be5f4853446cf66e257"
+            [susfs_commit_android16_6_12]="14492f40993cdca3264685c8358dadfbe920626a"
           )
           # BakaSU keeps its own SUSFS pin set (kept separate so it can diverge
           # again). Values = the same verified branch tips as PIN_SUSFS.
           declare -A PIN_SUSFS_BAKASU=(
-            [susfs_commit_android12_5_10]="6f9968f20f0afa11a21f40ed159262c3b3881c73"
-            [susfs_commit_android13_5_10]="86dbc9443827a56581d2dbdfc3e271a227b00e60"
-            [susfs_commit_android13_5_15]="50603784323cff57fac4bd751429c6b7b88b83dd"
-            [susfs_commit_android14_5_15]="4a8bc82d268a92045e6102ba902790c8193b6bdf"
-            [susfs_commit_android14_6_1]="a660a45bb3c41394d62a91b505e003f0ee6c59f5"
-            [susfs_commit_android15_6_6]="5391c3b97e52e2b3554893cec6ee57f9f921dd61"
-            [susfs_commit_android16_6_12]="89d77f3575e626ee6ad9f820de5b8ee24ca87951"
+            [susfs_commit_android12_5_10]="22cb310d506c77c81df6901724abf9fb28302690"
+            [susfs_commit_android13_5_10]="ff673efb2a5b76ac6ee936d0f426ff94d85580a8"
+            [susfs_commit_android13_5_15]="dda7ee78c6855d6ebb21bea169ec067ff5286885"
+            [susfs_commit_android14_5_15]="337dc484ecbb971aa897282b559c5fd76cd9f945"
+            [susfs_commit_android14_6_1]="8e40074a7961d44c71500c46957352da448a2030"
+            [susfs_commit_android15_6_6]="94986ea8c162e4ca55ca4be5f4853446cf66e257"
+            [susfs_commit_android16_6_12]="14492f40993cdca3264685c8358dadfbe920626a"
           )
           # SukiSU-Ultra keeps its own SUSFS pin set too (same starting values).
           declare -A PIN_SUSFS_SUKISU_ULTRA=(
-            [susfs_commit_android12_5_10]="6f9968f20f0afa11a21f40ed159262c3b3881c73"
-            [susfs_commit_android13_5_10]="86dbc9443827a56581d2dbdfc3e271a227b00e60"
-            [susfs_commit_android13_5_15]="50603784323cff57fac4bd751429c6b7b88b83dd"
-            [susfs_commit_android14_5_15]="4a8bc82d268a92045e6102ba902790c8193b6bdf"
-            [susfs_commit_android14_6_1]="a660a45bb3c41394d62a91b505e003f0ee6c59f5"
-            [susfs_commit_android15_6_6]="5391c3b97e52e2b3554893cec6ee57f9f921dd61"
-            [susfs_commit_android16_6_12]="89d77f3575e626ee6ad9f820de5b8ee24ca87951"
+            [susfs_commit_android12_5_10]="22cb310d506c77c81df6901724abf9fb28302690"
+            [susfs_commit_android13_5_10]="ff673efb2a5b76ac6ee936d0f426ff94d85580a8"
+            [susfs_commit_android13_5_15]="dda7ee78c6855d6ebb21bea169ec067ff5286885"
+            [susfs_commit_android14_5_15]="337dc484ecbb971aa897282b559c5fd76cd9f945"
+            [susfs_commit_android14_6_1]="8e40074a7961d44c71500c46957352da448a2030"
+            [susfs_commit_android15_6_6]="94986ea8c162e4ca55ca4be5f4853446cf66e257"
+            [susfs_commit_android16_6_12]="14492f40993cdca3264685c8358dadfbe920626a"
           )
 
           pick() { # pinned repo ref  -> pinned when verified, else latest
@@ -337,7 +356,7 @@ jobs:
           # (it can only ever run with SUSFS off — enforced below).
           KOWSU_COMMIT="$(resolve_sha https://github.com/KOWX712/KernelSU.git refs/heads/master)"
           emit kowsu_commit "$KOWSU_COMMIT"
-          if [ "$SCHED_SUSFS" = "true" ]; then
+          if [ "${{ inputs.use_susfs }}" = "true" ]; then
             NEXT_COMMIT="$(resolve_sha https://github.com/pershoot/KernelSU-Next.git refs/heads/dev-susfs)"
           else
             NEXT_COMMIT="$(resolve_sha https://github.com/KernelSU-Next/KernelSU-Next.git refs/heads/dev)"
@@ -349,7 +368,7 @@ jobs:
           # fork-only SHA with no manager CI behind it, and pairing a manager
           # from a different commit is what let a kernel reporting 33405 sit
           # next to a manager reporting 33442.
-          if [ "$SCHED_SUSFS" = "true" ]; then
+          if [ "${{ inputs.use_susfs }}" = "true" ]; then
             # Compare within the fork first: pershoot mirrors upstream dev, and
             # the path needs no owner:branch colon. Across-repo compare is the
             # fallback. curl with an explicit token on purpose -- `gh` is not
@@ -503,220 +522,6 @@ jobs:
           [ "$F_BPF" = "true" ] && FEATURES="${FEATURES}BPF+"
           echo "feature_set=${FEATURES%+}" >> "$GITHUB_OUTPUT"
 
-  stock-configs:
-    # Produces the stock GKI configs ONCE per family, before any build leg.
-    #
-    # This used to live inside prepare.yml as a job of the first root-flavour
-    # leg, so it only existed if that flavour was part of the dispatch, and its
-    # consumers (every other leg, which polled the artifact list) started as
-    # soon as their own generate-matrix finished. On a 522-job run the producer
-    # job sat in the runner queue for 39 minutes while consumers burned their
-    # 10-minute wait and failed with "was never uploaded" - the artifact then
-    # appeared fine. As a standalone job every build leg `needs:` it, so the
-    # configs exist before a single leg starts and the root flavour is
-    # irrelevant.
-    needs: resolve-sources
-    if: ${{ !inputs.test_release_notes }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - family: android12-5.10
-            choice: 5.10.x-android12
-          - family: android13-5.10
-            choice: 5.10.x-android13
-          - family: android13-5.15
-            choice: 5.15.x-android13
-          - family: android14-5.15
-            choice: 5.15.x-android14
-          - family: android14-6.1
-            choice: 6.1.x-android14
-          - family: android15-6.6
-            choice: 6.6.x-android15
-          - family: android16-6.12
-            choice: 6.12.x-android16
-          - family: android17-6.18
-            choice: 6.18.x-android17
-    runs-on: ubuntu-latest
-    steps:
-      - name: Skip families that this dispatch does not build
-        id: gate
-        shell: bash
-        env:
-          CHOICE: ${{ matrix.choice }}
-          REQUESTED: ${{ inputs.kernel_build_version }}
-        run: |
-          set -euo pipefail
-          if [ "${REQUESTED,,}" = "all" ] || [ "$REQUESTED" = "$CHOICE" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "stock-configs: ${CHOICE} not part of this dispatch - skipping"
-          fi
-
-      - name: Checkout Repository
-        if: steps.gate.outputs.enabled == 'true'
-        uses: actions/checkout@v7
-
-      - name: Derive Kernel Versions
-        if: steps.gate.outputs.enabled == 'true'
-        id: prep
-        shell: bash
-        env:
-          FAMILY: ${{ matrix.family }}
-        run: |
-          set -euo pipefail
-          CONFIG=".github/config/${FAMILY}.json"
-          [ -f "$CONFIG" ] || { echo "::error::missing $CONFIG" >&2; exit 1; }
-          VERSION_SLUG="$(printf '%s' "$FAMILY" | tr '._' '-')"
-          # The config rows only carry sublevel/date - generate-matrix expands
-          # them into android_version/kernel_version rows. Here the family name
-          # is the source of truth: android16-6.12 -> android 16, kernel 6.12.
-          ANDROID_NUM="$(printf '%s' "$FAMILY" | sed -n 's/^android\([0-9]\{1,\}\).*/\1/p')"
-          KVER="${FAMILY#*-}"
-          [ -n "$ANDROID_NUM" ] || { echo "::error::cannot parse the android version from ${FAMILY}" >&2; exit 1; }
-          [ -n "$KVER" ] || { echo "::error::cannot parse the kernel version from ${FAMILY}" >&2; exit 1; }
-          printf '%s %s\n' "$KVER" "$ANDROID_NUM" > "${RUNNER_TEMP}/stock-pairs.txt"
-          {
-            echo "version_slug=${VERSION_SLUG}"
-            echo "kvers=${KVER}"
-          } >> "$GITHUB_OUTPUT"
-          echo "[*] stock-configs: family=${VERSION_SLUG} kernel=${KVER} android=${ANDROID_NUM}"
-
-      - name: Resolve Upstream Prebuilt Revisions
-        if: steps.gate.outputs.enabled == 'true'
-        id: heads
-        shell: bash
-        run: |
-          set -euo pipefail
-          HASH_INPUT=""
-          : > "${RUNNER_TEMP}/stock-heads.txt"
-          # gitiles JSON payloads start with a )]}' prefix line - strip it.
-          while read -r KVER ANDROID_NUM; do
-            [ -n "$KVER" ] || continue
-            BASE="https://android.googlesource.com/kernel/prebuilts/${KVER}/arm64"
-            MAIN_HEAD="$(curl -fsSL --retry 3 --max-time 30 "${BASE}/+refs/heads/main?format=JSON" | tail -n +2 | jq -r --arg r "refs/heads/main" '.[$r].value // empty' || true)"
-            REL_HEAD="$(curl -fsSL --retry 3 --max-time 30 "${BASE}/+refs/heads/android${ANDROID_NUM}-release?format=JSON" | tail -n +2 | jq -r --arg r "refs/heads/android${ANDROID_NUM}-release" '.[$r].value // empty' || true)"
-            HASH_INPUT="${HASH_INPUT}${KVER}:${MAIN_HEAD}:${REL_HEAD}"$'\n'
-            echo "${KVER}=${MAIN_HEAD}${REL_HEAD}" >> "${RUNNER_TEMP}/stock-heads.txt"
-            echo "[*] ${KVER} (android${ANDROID_NUM}): main=${MAIN_HEAD:0:12} release=${REL_HEAD:0:12}"
-          done < "${RUNNER_TEMP}/stock-pairs.txt"
-          CACHE_KEY="stock-configs-v1-$(printf '%s' "$HASH_INPUT" | sha256sum | cut -d' ' -f1)"
-          echo "cache_key=${CACHE_KEY}" >> "$GITHUB_OUTPUT"
-
-      - name: Restore Stock Config Cache
-        if: steps.gate.outputs.enabled == 'true'
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ runner.temp }}/stock-configs
-          key: ${{ steps.heads.outputs.cache_key }}
-          restore-keys: |
-            stock-configs-v1-
-
-      - name: Fetch Missing Stock Kernels and Extract Configs
-        if: steps.gate.outputs.enabled == 'true'
-        shell: bash
-        env:
-          PAGE_SIZE: ${{ inputs.page_size || '4k' }}
-          KVERS: ${{ steps.prep.outputs.kvers }}
-        run: |
-          set -uo pipefail
-          STOCK_DIR="${RUNNER_TEMP}/stock-configs"
-          mkdir -p "$STOCK_DIR"
-
-          fetch_one() {
-            # $1 = kernel version, $2 = subdir suffix ("" or /16k), $3 = output .config path
-            local KVER="$1" SUBDIR="$2" OUT="$3" MAJ REF URL BASE
-            MAJ="$(awk -v k="$KVER" '$1 == k { print $2; exit }' "${RUNNER_TEMP}/stock-pairs.txt")"
-            BASE="https://android.googlesource.com/kernel/prebuilts/${KVER}/arm64"
-            # Newer kernels land on an android<NN>-release branch first; main
-            # can be an empty tree until AOSP promotes them (6.18 today).
-            for REF in "refs/heads/main" "refs/heads/android${MAJ}-release"; do
-              URL="${BASE}/+/${REF}${SUBDIR}/kernel-${KVER}-gz?format=TEXT"
-              echo "[*] Downloading kernel-${KVER}-gz${SUBDIR} @ ${REF}"
-              if curl -fsSL --retry 3 --retry-delay 5 --max-time 600 "$URL" | base64 -d > "${OUT}.img" && [ -s "${OUT}.img" ]; then
-                if sh .github/scripts/extract-ikconfig "${OUT}.img" > "$OUT" && [ -s "$OUT" ]; then
-                  rm -f "${OUT}.img"
-                  return 0
-                fi
-                echo "[!] extract-ikconfig failed for kernel-${KVER}-gz${SUBDIR}" >&2
-              fi
-              rm -f "${OUT}.img"
-            done
-            return 1
-          }
-
-          for KVER in $KVERS; do
-            CUR_HEAD="$(grep -m1 "^${KVER}=" "${RUNNER_TEMP}/stock-heads.txt" | cut -d= -f2- || true)"
-            OUT4="${STOCK_DIR}/stock_${KVER}.config"
-            if [ -f "$OUT4" ] && [ -n "$CUR_HEAD" ] \
-               && [ "$(cat "${STOCK_DIR}/heads/${KVER}.head" 2>/dev/null || true)" = "$CUR_HEAD" ]; then
-              echo "[+] ${KVER}: cache hit, upstream unchanged"
-            else
-              echo "[*] ${KVER}: fetching stock config (missing or upstream moved)"
-              if fetch_one "$KVER" "" "$OUT4"; then
-                mkdir -p "${STOCK_DIR}/heads"
-                printf '%s' "$CUR_HEAD" > "${STOCK_DIR}/heads/${KVER}.head"
-              else
-                echo "::error title=stock-configs::could not fetch stock config for ${KVER} - required, not optional" >&2
-                exit 1
-              fi
-            fi
-            if [ "$PAGE_SIZE" = "16k" ]; then
-              OUT16="${STOCK_DIR}/stock_${KVER}_16k.config"
-              if [ -f "$OUT16" ] && [ -n "$CUR_HEAD" ] \
-                 && [ "$(cat "${STOCK_DIR}/heads/${KVER}_16k.head" 2>/dev/null || true)" = "$CUR_HEAD" ]; then
-                echo "[+] ${KVER}: 16k cache hit, upstream unchanged"
-              else
-                echo "[*] ${KVER}: fetching 16k stock config"
-                if fetch_one "$KVER" "/16k" "$OUT16"; then
-                  mkdir -p "${STOCK_DIR}/heads"
-                  printf '%s' "$CUR_HEAD" > "${STOCK_DIR}/heads/${KVER}_16k.head"
-                else
-                  echo "::error title=stock-configs::could not fetch 16k stock config for ${KVER} - required, not optional" >&2
-                  exit 1
-                fi
-              fi
-            fi
-          done
-
-      - name: Assert Configs Exist
-        if: steps.gate.outputs.enabled == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          STOCK_DIR="${RUNNER_TEMP}/stock-configs"
-          if [ ! -d "$STOCK_DIR" ]; then
-            echo "::error title=stock-configs::no stock configs directory - the fetch step never ran"
-            exit 1
-          fi
-          n=$(find "$STOCK_DIR" -maxdepth 1 -name 'stock_*.config' -type f | wc -l)
-          echo "stock configs: ${n} file(s)"
-          find "$STOCK_DIR" -maxdepth 1 -name 'stock_*.config' -type f -printf '  %f\n' || true
-          # There is no build without these, so an empty directory is an error,
-          # never a warning - a green producer that uploads nothing leaves every
-          # consumer waiting and failing minutes later.
-          if [ "$n" -lt 1 ]; then
-            echo "::error title=stock-configs::no stock configs were produced for ${{ matrix.family }}"
-            exit 1
-          fi
-
-      - name: Save Stock Config Cache
-        if: steps.gate.outputs.enabled == 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/stock-configs
-          key: ${{ steps.heads.outputs.cache_key }}
-
-      - name: Upload Stock Configs Artifact
-        if: steps.gate.outputs.enabled == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: stock-configs-${{ steps.prep.outputs.version_slug }}
-          path: ${{ runner.temp }}/stock-configs/stock_*.config
-          if-no-files-found: error
-
   list-manager-apks:
     needs: resolve-sources
     if: "github.event_name == 'workflow_dispatch' && !inputs.test_release_notes && needs.resolve-sources.outputs.manager_list != ''"
@@ -826,7 +631,6 @@ jobs:
     needs:
       - resolve-sources
       - build-nomount-module
-      - stock-configs
     if: "!inputs.test_release_notes && (inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.10.x-android12')"
     strategy:
       fail-fast: false
@@ -844,9 +648,11 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
-      os_patch_level: ${{ inputs.os_patch_level || 'All' }}
+      ack_release_month: ${{ inputs.ack_release_month || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
     secrets: inherit
@@ -855,7 +661,6 @@ jobs:
     needs:
       - resolve-sources
       - build-nomount-module
-      - stock-configs
     if: "!inputs.test_release_notes && (inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.10.x-android13')"
     strategy:
       fail-fast: false
@@ -873,9 +678,11 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
-      os_patch_level: ${{ inputs.os_patch_level || 'All' }}
+      ack_release_month: ${{ inputs.ack_release_month || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
     secrets: inherit
@@ -884,7 +691,6 @@ jobs:
     needs:
       - resolve-sources
       - build-nomount-module
-      - stock-configs
     if: "!inputs.test_release_notes && (inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.15.x-android13')"
     strategy:
       fail-fast: false
@@ -902,9 +708,11 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
-      os_patch_level: ${{ inputs.os_patch_level || 'All' }}
+      ack_release_month: ${{ inputs.ack_release_month || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
     secrets: inherit
@@ -913,7 +721,6 @@ jobs:
     needs:
       - resolve-sources
       - build-nomount-module
-      - stock-configs
     if: "!inputs.test_release_notes && (inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.15.x-android14')"
     strategy:
       fail-fast: false
@@ -931,9 +738,11 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
-      os_patch_level: ${{ inputs.os_patch_level || 'All' }}
+      ack_release_month: ${{ inputs.ack_release_month || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
     secrets: inherit
@@ -942,7 +751,6 @@ jobs:
     needs:
       - resolve-sources
       - build-nomount-module
-      - stock-configs
     if: "!inputs.test_release_notes && (inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.1.x-android14')"
     strategy:
       fail-fast: false
@@ -960,9 +768,11 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
-      os_patch_level: ${{ inputs.os_patch_level || 'All' }}
+      ack_release_month: ${{ inputs.ack_release_month || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
     secrets: inherit
@@ -971,7 +781,6 @@ jobs:
     needs:
       - resolve-sources
       - build-nomount-module
-      - stock-configs
     if: "!inputs.test_release_notes && (inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.6.x-android15')"
     strategy:
       fail-fast: false
@@ -989,9 +798,11 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
-      os_patch_level: ${{ inputs.os_patch_level || 'All' }}
+      ack_release_month: ${{ inputs.ack_release_month || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
     secrets: inherit
@@ -1000,7 +811,6 @@ jobs:
     needs:
       - resolve-sources
       - build-nomount-module
-      - stock-configs
     if: "!inputs.test_release_notes && (inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.12.x-android16')"
     strategy:
       fail-fast: false
@@ -1018,9 +828,11 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
-      os_patch_level: ${{ inputs.os_patch_level || 'All' }}
+      ack_release_month: ${{ inputs.ack_release_month || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
     secrets: inherit
@@ -1029,7 +841,6 @@ jobs:
     needs:
       - resolve-sources
       - build-nomount-module
-      - stock-configs
     if: "!inputs.test_release_notes && (inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.18.x-android17')"
     strategy:
       fail-fast: false
@@ -1051,9 +862,11 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
-      os_patch_level: ${{ inputs.os_patch_level || 'All' }}
+      ack_release_month: ${{ inputs.ack_release_month || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
     secrets: inherit
@@ -1066,14 +879,11 @@ jobs:
     # design: a Telegram outage must never fail a build.
     #
     # PATCH-DATE GATE (user request 2026-10-27): announce ONLY when the
-    # dispatch's Patch date is "All" (the no-filter default) or blank.
-    # Any narrowed patch date is a targeted/test build and posts nothing.
+    # dispatch's ACK release month is "All" (the no-filter default) or blank.
+    # Any narrowed release month is a targeted/test build and posts nothing.
     # GitHub string comparison is case-insensitive, so "All" matches ALL.
-    #
-    # TEMPORARILY DISABLED: all Telegram build notifications are off for now.
-    # Remove the leading "false &&" below to re-enable the existing gate.
     name: Telegram Announce
-    if: ${{ false && !cancelled() && github.event_name == 'workflow_dispatch' && (inputs.os_patch_level == '' || inputs.os_patch_level == 'All') }}
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && (inputs.ack_release_month == '' || inputs.ack_release_month == 'All') }}
     needs:
       - resolve-sources
       - build-android12-5-10
@@ -1205,22 +1015,22 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          # Dispatch "Patch date" input. The job-level if: already gates
+          # Dispatch "ACK release month" input. The job-level if: already gates
           # non-All values; this re-checks so a future edit to that gate
           # can never leak a targeted patch-date build into the groups.
-          PATCH_LEVEL: ${{ inputs.os_patch_level }}
+          ACK_RELEASE_MONTH: ${{ inputs.ack_release_month }}
         run: |
           set -uo pipefail
           if [ -z "$TG_TOKEN" ] || [ -z "$TG_CHAT" ]; then
             echo "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set; skipping announce."
             exit 0
           fi
-          # Patch-date gate: announce only for the no-filter build (Patch date
-          # "All", any casing, or blank). Narrowed patch dates are test builds.
-          case "$(printf '%s' "${PATCH_LEVEL:-All}" | tr '[:upper:]' '[:lower:]')" in
+          # ACK-release-month gate: announce only for the no-filter build (ACK release month
+          # "All", any casing, or blank). Narrowed release months are test builds.
+          case "$(printf '%s' "${ACK_RELEASE_MONTH:-All}" | tr '[:upper:]' '[:lower:]')" in
             all|"") : ;;
             *)
-              echo "Patch date '${PATCH_LEVEL}' is not All - targeted build, skipping Telegram announce."
+              echo "ACK release month '${ACK_RELEASE_MONTH}' is not All - targeted build, skipping Telegram announce."
               exit 0
               ;;
           esac

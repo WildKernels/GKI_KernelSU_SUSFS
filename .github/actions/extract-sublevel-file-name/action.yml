@@ -7,7 +7,7 @@ inputs:
   android_version:
     required: true
     type: string
-  os_patch_level:
+  ack_release_month:
     required: true
     type: string
   variant:
@@ -33,13 +33,13 @@ runs:
       name: Extract sublevel and compose FILE_NAME
       shell: bash
       env:
-        INPUT_OS_PATCH_LEVEL: ${{ inputs.os_patch_level }}
+        INPUT_ACK_RELEASE_MONTH: ${{ inputs.ack_release_month }}
       run: |
         set -euo pipefail
 
         SUBLEVEL="${{ inputs.sublevel }}"
         MAKEFILE="${{ github.workspace }}/kernel/common/Makefile"
-        if [ "$(printf '%s' "$INPUT_OS_PATCH_LEVEL" | tr '[:upper:]' '[:lower:]')" = "lts" ]; then
+        if [ "$(printf '%s' "$INPUT_ACK_RELEASE_MONTH" | tr '[:upper:]' '[:lower:]')" = "lts" ]; then
           if [ ! -f "$MAKEFILE" ]; then
             echo "LTS build requires $MAKEFILE" >&2
             exit 1
@@ -58,7 +58,7 @@ runs:
           SUBLEVEL="$EXTRACTED"
         fi
 
-        FILE_NAME="${{ inputs.kernel_version }}.${SUBLEVEL}-${{ inputs.android_version }}-${{ inputs.os_patch_level }}"
+        FILE_NAME="${{ inputs.kernel_version }}.${SUBLEVEL}-${{ inputs.android_version }}-${{ inputs.ack_release_month }}"
         # Append variant only when it's provided and not the default 'Normal'
         if [ -n "${{ inputs.variant }}" ] && [ "${{ inputs.variant }}" != "Normal" ]; then
           FILE_NAME="${FILE_NAME}-${{ inputs.variant }}"

@@ -17,11 +17,11 @@ variant + inline keyboard JSON always ride along as the fallback.
   Every card carries a footer credit to them.
 
 Routing (topic IDs in the Wild Kernels Testing forum, editable in place):
-  build-android12-5-10 -> 3   (5.10.x-android12)
-  build-android13-5-10 -> 5   (5.10.x-android13)
-  build-android13-5-15 -> 7   (5.15.x-android13; shares the 5.15 topic)
-  build-android14-5-15 -> 7   (5.15.x-android14)
-  build-android14-6-1  -> 9   (6.1.x-android14)
+  build-android12-5-10 -> 5   (5.10.x-android12)
+  build-android13-5-10 -> 7   (5.10.x-android13)
+  build-android13-5-15 -> 9   (5.15.x-android13)
+  build-android14-5-15 -> 11  (5.15.x-android14)
+  build-android14-6-1  -> 3   (6.1.x-android14)
   build-android15-6-6  -> 13  (6.6.x-android15)
   build-android16-6-12 -> 15  (6.12.x-android16, incl. the lts sublevel)
   build-android17-6-18 -> 17  (6.18.x-android17, placeholder family)
@@ -44,14 +44,27 @@ import re
 import sys
 
 TOPICS = {
-    "build-android12-5-10": "3",
-    "build-android13-5-10": "5",
-    "build-android13-5-15": "7",
-    "build-android14-5-15": "9",
-    "build-android14-6-1": "11",
+    "build-android12-5-10": "5",
+    "build-android13-5-10": "7",
+    "build-android13-5-15": "9",
+    "build-android14-5-15": "11",
+    "build-android14-6-1": "3",
     "build-android15-6-6": "13",
     "build-android16-6-12": "15",
     "build-android17-6-18": "17",
+}
+
+# Optional per-family chat overrides. Families not listed post to --chat-id
+# (TELEGRAM_CHAT_ID); set one here when that family has its own Telegram chat.
+TARGET_CHATS = {
+    "build-android12-5-10": "-1005946413039",
+    "build-android13-5-10": "-1005946413039",
+    "build-android13-5-15": "-1005946413039",
+    "build-android14-5-15": "-1005946413039",
+    "build-android14-6-1": "-1005946413039",
+    "build-android15-6-6": "-1005946413039",
+    "build-android16-6-12": "-1005946413039",
+    "build-android17-6-18": "-1005946413039",
 }
 
 # build job id -> SUSFS branch variant (release-notes naming), used to pick
@@ -275,6 +288,7 @@ def main() -> int:
                       "<i>Back up your data before flashing!</i>")
     for fam, e in sorted(fams.items()):
         topic = TOPICS.get(fam, FALLBACK_TOPIC)
+        chat = TARGET_CHATS.get(fam, args.chat_id)
         fname = FAMILY_NAMES.get(fam, fam)
         esc = html.escape
 
@@ -619,7 +633,7 @@ def main() -> int:
         # a local Bot API 10.x server (rich tables + styled buttons) and falls
         # back to cloud sendMessage with HTML + reply_markup. It then builds
         # the combined testing-group card from the returned t.me links.
-        print(f"{args.chat_id}\t{topic}\t{fname}\t{rich}\t{msg}\t{buttons}", end="\x1e")
+        print(f"{chat}\t{topic}\t{fname}\t{rich}\t{msg}\t{buttons}", end="\x1e")
 
     return 0
 

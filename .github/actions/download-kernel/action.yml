@@ -11,8 +11,8 @@ inputs:
   version:
     description: 'Combined version (e.g., android14-6.1)'
     required: true
-  os_patch_level:
-    description: 'OS patch level (e.g. 2024-01)'
+  ack_release_month:
+    description: 'ACK release branch month (e.g. 2024-01), kernel sublevel, lts, or All'
     required: true
 
 runs:
@@ -29,7 +29,7 @@ runs:
         VERSION="${{ inputs.version }}"
         ANDROID_PART=$(echo "$VERSION" | cut -d- -f1)
         KERNEL_PART=$(echo "$VERSION" | cut -d- -f2)
-        FORMATTED_BRANCH="${ANDROID_PART}-${KERNEL_PART}-${{ inputs.os_patch_level }}"
+        FORMATTED_BRANCH="${ANDROID_PART}-${KERNEL_PART}-${{ inputs.ack_release_month }}"
         COMMON_URL="https://android.googlesource.com/kernel/common"
 
         latest_branch_tag() {
@@ -189,7 +189,7 @@ runs:
     #     VERSION="${{ inputs.version }}"
     #     ANDROID_PART=$(echo "$VERSION" | cut -d- -f1)
     #     KERNEL_PART=$(echo "$VERSION" | cut -d- -f2)
-    #     FORMATTED_BRANCH="${ANDROID_PART}-${KERNEL_PART}-${{ inputs.os_patch_level }}"
+    #     FORMATTED_BRANCH="${ANDROID_PART}-${KERNEL_PART}-${{ inputs.ack_release_month }}"
     #     MAIN_MANIFEST_URL="https://android.googlesource.com/kernel/manifest/+/refs/heads/common-${FORMATTED_BRANCH}/default.xml?format=TEXT"
     #     DEPRECATED_MANIFEST_URL="https://android.googlesource.com/kernel/manifest/+/refs/heads/deprecated/common-${FORMATTED_BRANCH}/default.xml?format=TEXT"
     #     echo "Trying to fetch manifest from $MAIN_MANIFEST_URL"

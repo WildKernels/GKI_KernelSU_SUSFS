@@ -10,8 +10,8 @@ inputs:
   kernel_version:
     description: 'Kernel version (e.g., 6.6)'
     required: true
-  os_patch_level:
-    description: 'OS patch level (e.g., 2024-07)'
+  ack_release_month:
+    description: 'ACK release month (e.g., 2024-07)'
     required: true
   sublevel:
     description: 'Kernel sublevel'
