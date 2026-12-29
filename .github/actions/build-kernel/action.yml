@@ -80,12 +80,19 @@ runs:
         set -euo pipefail
         # Kleaf evaluates build.config.gki.aarch64 in its own environment, so the
         # SOURCE_DATE_EPOCH / KBUILD_BUILD_TIMESTAMP we export job-wide do not
-        # reach the kernel and the build stamp comes out as Unix 0. Exporting
-        # them from the build config does. From sarreos, PR #354, commit ce8873e7
-        # ("Fix kernel build timestamp"); the existence check is ours so a tree
-        # without that config warns instead of failing.
+        # reach the kernel and the build stamp comes out as Unix 0. Older Kleaf
+        # trees still honour exports appended to build.config.gki.aarch64 (from
+        # sarreos, PR #354, commit ce8873e7). Newer build-config-less GKI trees
+        # (6.12+) mark that file deprecated and ignore it; use Kleaf's supported
+        # stamp path with workspace_status.json instead.
         BUILD_CONFIG_FILE="common/build.config.gki.aarch64"
-        if [ -f "$BUILD_CONFIG_FILE" ]; then
+        KLEAF_STAMP_FLAGS=()
+        if [ -f "$BUILD_CONFIG_FILE" ] && grep -q 'no longer used by the GKI to build' "$BUILD_CONFIG_FILE"; then
+          : "${SOURCE_DATE_EPOCH:?SOURCE_DATE_EPOCH not set}"
+          printf '{"SOURCE_DATE_EPOCH": %s}\n' "$SOURCE_DATE_EPOCH" > common/workspace_status.json
+          KLEAF_STAMP_FLAGS+=(--config=stamp)
+          echo "[*] build-config-less Kleaf: workspace_status.json SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH} (--config=stamp)"
+        elif [ -f "$BUILD_CONFIG_FILE" ]; then
           if ! grep -q 'Reproducible timestamp injected by the CI workflow' "$BUILD_CONFIG_FILE"; then
             printf '\n# Reproducible timestamp injected by the CI workflow.\nexport SOURCE_DATE_EPOCH=%q\nexport KBUILD_BUILD_TIMESTAMP=%q\n' \
               "${SOURCE_DATE_EPOCH:-0}" "${KBUILD_BUILD_TIMESTAMP:-@0}" >> "$BUILD_CONFIG_FILE"
@@ -100,6 +107,7 @@ runs:
         fi
         tools/bazel build \
           --config=fast \
+          "${KLEAF_STAMP_FLAGS[@]}" \
           "${PAGE_SIZE_FLAGS[@]}" \
           --defconfig_fragment=//common:wild_defconfig.fragment \
           //common:kernel_aarch64
