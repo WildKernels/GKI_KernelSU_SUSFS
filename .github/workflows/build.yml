@@ -422,10 +422,10 @@ jobs:
           keep_kmi: ${{ inputs.keep_kmi }}
 
       - name: Remove Protected Exports
-        # 6.18 keeps the GKI protected lists so the kernel refuses what stock
-        # refuses; its modules verify through the ROM certificate that
+        # 6.12 and 6.18 keep the GKI protected lists so the kernel refuses what
+        # stock refuses; their modules verify through the ROM certificates that
         # apply-device-patches installs.
-        if: inputs.version != 'android17-6.18'
+        if: inputs.version != 'android17-6.18' && inputs.version != 'android16-6.12'
         uses: ./.github/actions/remove-protected-exports
 
       - name: Clean Kernel Flags
