@@ -58,22 +58,22 @@ runs:
         # the simonpunk checkout as-is.
         #
         # Pinned commits from pershoot/susfs4ksu gki-android14-6.1-dev, in order:
-        #   63b9e379 kernel_patches: fs/susfs: Allow core to be built with no features
-        #   fc2d95b7 kernel_patches: fs/susfs: Implement SuSFS and Toolkit coexistence
-        #   20d0096f kernel_patches: fs/susfs: Enhance priority UID filter
+        #   6627c274 kernel_patches: fs/susfs: Allow core to be built with no features
+        #   c316ca0a kernel_patches: fs/susfs: Implement SuSFS and Toolkit coexistence
+        #   5cd53c21 kernel_patches: fs/susfs: Enhance priority UID filter
         # They touch only kernel_patches/fs/susfs.c and were verified clean on
         # 5.10, 5.15, 6.1, 6.6 and 6.12. The SELinux time side-channel commit
-        # (09c078d3) also rewrites the version-specific 50_add patch, conflicts on
+        # (5a8a3269) also rewrites the version-specific 50_add patch, conflicts on
         # every family except 6.1, and is intentionally not picked.
         # Fail-loud: a failed pick must kill the job, never march on with a
         # half-merged tree. 6.18 builds clone the 6.12 branch, so it takes the
         # same three picks.
         if [ "${{ inputs.root_flavor }}" = "next" ]; then
           git fetch https://gitlab.com/pershoot/susfs4ksu.git \
-            63b9e3790af4dc66ff98ed095bd11070d393b6a1 \
-            fc2d95b7b303229b74bef3f959c1a7708cf69621 \
-            20d0096f284ad0f66694be93d1467cda40109e10
-          git cherry-pick 63b9e3790af4dc66ff98ed095bd11070d393b6a1
-          git cherry-pick fc2d95b7b303229b74bef3f959c1a7708cf69621
-          git cherry-pick 20d0096f284ad0f66694be93d1467cda40109e10
+            6627c274ddd14271b6096fa2ff1f25ec35f63259 \
+            c316ca0a32138da8e7125a9d4e595231d183db31 \
+            5cd53c21cb6d28411e2cdc0ba324b9e8e4d8f682
+          git cherry-pick 6627c274ddd14271b6096fa2ff1f25ec35f63259
+          git cherry-pick c316ca0a32138da8e7125a9d4e595231d183db31
+          git cherry-pick 5cd53c21cb6d28411e2cdc0ba324b9e8e4d8f682
         fi
