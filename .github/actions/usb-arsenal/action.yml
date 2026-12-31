@@ -71,26 +71,32 @@ runs:
         # matching upstream patch; if that upstream patch cannot apply whole
         # (surrounding code differs on this tree), the hunks that fit are
         # still taken, its rejects are dropped, and the fixup carries the
-        # adapted hunk. Currently only android13-5.10's 0002 has a fixup:
-        # that tree's do_read_toc is the old straight-line form (no case
-        # 0/1/2 switch), so upstream hunks #2/#3 have no target.
+        # adapted hunk. android13-5.10's 0002 is one: that tree's do_read_toc
+        # is the old straight-line form (no case 0/1/2 switch), so upstream
+        # hunks #2/#3 have no target.
         OVERRIDE="${{ github.action_path }}/patches/${{ inputs.version }}"
         if [ -d "$OVERRIDE" ]; then
           ovr="$(cd "$OVERRIDE" && ls *.fixup.patch 2>/dev/null | tr '\n' ' ')"
           [ -n "$ovr" ] && echo "USB-Arsenal: repo fixup(s) for ${{ inputs.version }}: ${ovr}"
         fi
 
-        # Older android12-5.10 trees (5.10.43 through 5.10.160) predate the
-        # f_hid char-device refactor that upstream's 0003/0005 patches target.
-        # Detect that layout and use compatible full patches instead of
-        # partially applying the newer ones.
-        LEGACY_OVERRIDE="${{ github.action_path }}/patches/android12-5.10-legacy"
-        LEGACY_5_10=false
-        if [ "${{ inputs.version }}" = "android12-5.10" ] \
-           && [ -f drivers/usb/gadget/function/u_hid.h ] \
-           && ! grep -q 'no_out_endpoint' drivers/usb/gadget/function/u_hid.h; then
-          LEGACY_5_10=true
-          echo "USB-Arsenal: legacy 5.10 f_hid layout detected - using compatibility patches"
+        # Older 5.10 and 5.15 trees predate the f_hid char-device refactor that
+        # upstream's bInterval/cdev patches target. Detect the layout from the
+        # tree and use full compatibility patches instead of partially applying
+        # the newer ones. 5.10.107/149 and 5.15.41/74 are in this set.
+        LEGACY_OVERRIDE=""
+        if [ "${{ inputs.version }}" = "android12-5.10" ] || [ "${{ inputs.version }}" = "android13-5.10" ]; then
+          if [ -f drivers/usb/gadget/function/u_hid.h ] \
+             && ! grep -q 'no_out_endpoint' drivers/usb/gadget/function/u_hid.h; then
+            LEGACY_OVERRIDE="${{ github.action_path }}/patches/android12-5.10-legacy"
+            echo "USB-Arsenal: legacy 5.10 f_hid layout detected - using compatibility patches"
+          fi
+        elif [ "${{ inputs.version }}" = "android13-5.15" ]; then
+          if [ -f drivers/usb/gadget/function/f_hid.c ] \
+             && ! grep -q 'cdev_device_add' drivers/usb/gadget/function/f_hid.c; then
+            LEGACY_OVERRIDE="${{ github.action_path }}/patches/android13-5.15-legacy"
+            echo "USB-Arsenal: legacy 5.15 f_hid layout detected - using compatibility patches"
+          fi
         fi
 
         mapfile -t PATCHES < <(find "$SRC" -maxdepth 1 -name '*.patch' | sort)
@@ -114,7 +120,7 @@ runs:
         for p in "${PATCHES[@]}"; do
           name="$(basename "$p")"
           use="$p"
-          if [ "$LEGACY_5_10" = true ] && [ -f "$LEGACY_OVERRIDE/$name" ]; then
+          if [ -n "$LEGACY_OVERRIDE" ] && [ -f "$LEGACY_OVERRIDE/$name" ]; then
             use="$LEGACY_OVERRIDE/$name"
             echo "  using compatibility patch: $name"
           fi
