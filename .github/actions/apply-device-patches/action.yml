@@ -229,12 +229,11 @@ runs:
         )
         echo "stock-module-key: installed $dst ($(sha256sum "$dst" | cut -c1-16))"
 
-    # Same stock-module trust as 6.18, but for the Redmi Note 14 Pro (obsidian)
-    # Android 17 ROM CP2A.260605.016 / OS4.0.2.0.XOFMIXM.  Its 6.12 stock
-    # modules are signed by this build-time key; without it the kernel's
-    # CONFIG_TRIM_UNUSED_KSYMS vendor gate refuses their imports with EACCES.
-    # Keep the protected lists for 6.12 so unverified modules are refused the
-    # way stock refuses them.
+    # Trust the Redmi Note 14 Pro (obsidian) Android 17 ROM
+    # (CP2A.260605.016 / OS4.0.2.0.XOFMIXM) build-time signing key on 6.12 so
+    # its stock modules still verify. Note: build.yml still runs
+    # remove-protected-exports on android16-6.12 because generic GKI builds
+    # run across devices with different per-ROM signing keys.
     - name: Verify the Redmi Note 14 Pro (obsidian) stock modules on 6.12
       if: inputs.version == 'android16-6.12'
       shell: bash
