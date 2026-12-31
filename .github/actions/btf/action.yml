@@ -176,16 +176,19 @@ runs:
         done < <(find . -name '*.rej' -print0)
 
     - name: Enable FUSE-BPF Kernel Config
-      # CONFIG_FUSE_BPF arrived after 5.10 - android12-5.10's fs/fuse/Kconfig has no
-      # such symbol, so requesting it fails the fragment check with
-      #   CONFIG_FUSE_BPF: actual '', expected 'CONFIG_FUSE_BPF=y'
-      # Only ask for it where the tree declares it.
+      # CONFIG_FUSE_BPF is added to android12-5.10 by the backport above; if it
+      # is missing there that is a real error. Other families may not declare
+      # it and should skip quietly (no warning annotation/notification spam).
       shell: bash
       working-directory: ${{ github.workspace }}/kernel/common
       run: |
         set -euo pipefail
         if ! grep -qs '^config FUSE_BPF' fs/fuse/Kconfig; then
-          echo "::warning title=fuse-bpf::CONFIG_FUSE_BPF is not declared in this tree - skipped"
+          if [ "${{ inputs.version }}" = "android12-5.10" ]; then
+            echo "::error title=fuse-bpf::android12-5.10 is missing CONFIG_FUSE_BPF in fs/fuse/Kconfig after the FUSE-BPF backport" >&2
+            exit 1
+          fi
+          echo "CONFIG_FUSE_BPF is not declared in this tree - skipped"
           exit 0
         fi
         printf 'CONFIG_FUSE_BPF=y\n' \
