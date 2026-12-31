@@ -15,7 +15,7 @@ on:
           - KernelSU-Next
           - KernelSU
           - BakaSU
-          - SukiSU-Ultra
+          - SukiSU-Nova
           - KowSU
           - FinaSU
           - No Root
@@ -35,8 +35,8 @@ on:
         required: false
         type: string
         default: ""
-      sukisu_ultra_commit:
-        description: "Pin SukiSU-Ultra manager to this commit (40-char SHA, empty = latest main tip)"
+      sukisu_nova_commit:
+        description: "Pin SukiSU-Nova manager to this commit (40-char SHA, empty = latest main tip)"
         required: false
         type: string
         default: ""
@@ -67,8 +67,8 @@ on:
         required: false
         type: string
         default: ""
-      sukisu_ultra_commit:
-        description: "Pin SukiSU-Ultra manager commit"
+      sukisu_nova_commit:
+        description: "Pin SukiSU-Nova manager commit"
         required: false
         type: string
         default: ""
@@ -99,7 +99,7 @@ jobs:
           next_commit: ${{ inputs.kernelsu_next_commit }}
           kernelsu_commit: ${{ inputs.kernelsu_commit }}
           bakasu_commit: ${{ inputs.bakasu_commit }}
-          sukisu_ultra_commit: ${{ inputs.sukisu_ultra_commit }}
+          sukisu_nova_commit: ${{ inputs.sukisu_nova_commit }}
           finasu_commit: ${{ inputs.finasu_commit }}
 
   list-manager-apks:
@@ -174,7 +174,7 @@ jobs:
           NEXT_COMMIT: ${{ inputs.kernelsu_next_commit }}
           KSU_COMMIT: ${{ inputs.kernelsu_commit }}
           BAKASU_COMMIT: ${{ inputs.bakasu_commit }}
-          SUKISU_ULTRA_COMMIT: ${{ inputs.sukisu_ultra_commit }}
+          SUKISU_NOVA_COMMIT: ${{ inputs.sukisu_nova_commit }}
           FINASU_COMMIT: ${{ inputs.finasu_commit }}
           MANAGER_LIST_FETCH: ${{ needs.resolve-managers.outputs.manager_list }}
 
