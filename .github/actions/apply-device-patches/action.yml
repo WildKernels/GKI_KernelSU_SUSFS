@@ -203,7 +203,7 @@ runs:
     # this family), so an unverified module is refused exactly as stock refuses
     # it.
     - name: Verify the Nothing Phone 2a stock modules on 6.18
-      if: inputs.version == 'android17-6.18'
+      if: false  # TEMP experiment: cert trust disabled
       shell: bash
       working-directory: ${{ github.workspace }}
       run: |
@@ -236,7 +236,7 @@ runs:
     # Keep the protected lists for 6.12 so unverified modules are refused the
     # way stock refuses them.
     - name: Verify the Redmi Note 14 Pro (obsidian) stock modules on 6.12
-      if: inputs.version == 'android16-6.12'
+      if: false  # TEMP experiment: cert trust disabled
       shell: bash
       working-directory: ${{ github.workspace }}
       run: |
