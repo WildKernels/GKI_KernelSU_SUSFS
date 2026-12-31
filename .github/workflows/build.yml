@@ -192,17 +192,17 @@ jobs:
           python3 "${{ github.workspace }}/.github/scripts/append_fragment.py" \
             "${{ github.workspace }}/.github/fragments/disable-susfs-for-bakasu-without-susfs-feature.fragment" \
             --dest wild_defconfig.fragment --label disable-susfs-for-bakasu-without-susfs-feature
-      - name: Disable SUSFS for SukiSU-Ultra without SUSFS feature
-        if: inputs.root_flavor == 'sukisu-ultra' && !contains(inputs.feature_set, 'SUSFS')
+      - name: Disable SUSFS for SukiSU-Nova without SUSFS feature
+        if: inputs.root_flavor == 'sukisu-nova' && !contains(inputs.feature_set, 'SUSFS')
         shell: bash
         working-directory: ${{ github.workspace }}/kernel/common
         run: |
           python3 "${{ github.workspace }}/.github/scripts/append_fragment.py" \
-            "${{ github.workspace }}/.github/fragments/disable-susfs-for-sukisu-ultra-without-susfs-feature.fragment" \
-            --dest wild_defconfig.fragment --label disable-susfs-for-sukisu-ultra-without-susfs-feature
-      - name: Single manager for SukiSU-Ultra (trim cert table)
-        if: inputs.root_flavor == 'sukisu-ultra'
-        uses: ./.github/actions/single-manager-for-sukisu-ultra-trim-cert-table
+            "${{ github.workspace }}/.github/fragments/disable-susfs-for-sukisu-nova-without-susfs-feature.fragment" \
+            --dest wild_defconfig.fragment --label disable-susfs-for-sukisu-nova-without-susfs-feature
+      - name: Single manager for SukiSU-Nova (trim cert table)
+        if: inputs.root_flavor == 'sukisu-nova'
+        uses: ./.github/actions/single-manager-for-sukisu-nova-trim-cert-table
         with:
           root_flavor: ${{ inputs.root_flavor }}
       - name: Single manager for FinaSU (dynamic manager off)
