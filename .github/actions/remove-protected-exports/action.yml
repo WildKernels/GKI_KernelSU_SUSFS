@@ -70,3 +70,35 @@ runs:
             exit 1
           fi
         fi
+
+        # EXPERIMENT: also strip protected_modules_list (6.1-style) and disable
+        # KMI trimming / strict mode on 6.12+ so CONFIG_TRIM_UNUSED_KSYMS and
+        # the modpost -u/-t whitelist protection are not emitted at all.
+        if grep -qE '^[[:space:]]*"protected_modules_list"[[:space:]]*:' common/BUILD.bazel; then
+          BEFORE_BUILD_BAZEL_SHA="$(sha256sum common/BUILD.bazel | awk '{print $1}')"
+          perl -pi -e 's/^\s*"protected_modules_list"\s*:\s*"[^"]*",\s*$//;' common/BUILD.bazel
+          AFTER_BUILD_BAZEL_SHA="$(sha256sum common/BUILD.bazel | awk '{print $1}')"
+          if [ "$BEFORE_BUILD_BAZEL_SHA" = "$AFTER_BUILD_BAZEL_SHA" ]; then
+            echo "Error: common/BUILD.bazel was not modified for protected_modules_list"
+            grep -nE '^[[:space:]]*"protected_modules_list"' common/BUILD.bazel || true
+            exit 1
+          fi
+          if grep -qE '^[[:space:]]*"protected_modules_list"[[:space:]]*:' common/BUILD.bazel; then
+            echo "Error: protected_modules_list reference still present in common/BUILD.bazel"
+            grep -nE '^[[:space:]]*"protected_modules_list"' common/BUILD.bazel || true
+            exit 1
+          fi
+        fi
+
+        if grep -qE '^[[:space:]]*trim_nonlisted_kmi[[:space:]]*=[[:space:]]*True' common/BUILD.bazel; then
+          perl -pi -e 's/^(\s*)trim_nonlisted_kmi\s*=\s*True\b/$1trim_nonlisted_kmi = False/' common/BUILD.bazel
+        fi
+        if grep -qE '^[[:space:]]*kmi_symbol_list_strict_mode[[:space:]]*=[[:space:]]*True' common/BUILD.bazel; then
+          perl -pi -e 's/^(\s*)kmi_symbol_list_strict_mode\s*=\s*True\b/$1kmi_symbol_list_strict_mode = False/' common/BUILD.bazel
+        fi
+        if grep -qE '^[[:space:]]*trim_nonlisted_kmi[[:space:]]*=[[:space:]]*True|^[[:space:]]*kmi_symbol_list_strict_mode[[:space:]]*=[[:space:]]*True' common/BUILD.bazel; then
+          echo "Error: KMI trimming or strict mode still True in common/BUILD.bazel" >&2
+          grep -nE 'trim_nonlisted_kmi|kmi_symbol_list_strict_mode' common/BUILD.bazel || true
+          exit 1
+        fi
+        echo "KMI trim/protection disabled: trim_nonlisted_kmi=False, kmi_symbol_list_strict_mode=False"
