@@ -359,8 +359,8 @@ jobs:
           keep_kmi: ${{ inputs.keep_kmi }}
 
       - name: Remove Protected Exports
-        # EXPERIMENT branch: strip all protected exports and disable KMI trim /
-        # strict mode on 6.12 and 6.18, testing 6.1-style cert-free module loading.
+        # Strip the GKI protected lists on every family. KMI trim/strict mode
+        # stays at the stock/r23 values; cert trust is additive for matching ROMs.
         uses: ./.github/actions/remove-protected-exports
 
       - name: Clean Kernel Flags

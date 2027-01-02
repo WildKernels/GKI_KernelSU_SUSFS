@@ -198,12 +198,10 @@ runs:
     #
     # The key is generated per ROM build, so this certificate only matches the
     # ROM it was carved from (Nothing Phone 2a, Pacman C5.0-261112-1938, serial
-    # 3087B9A4...).  A different device or ROM needs its own certificate here,
-    # and 6.18 keeps the GKI protected lists (build.yml skips their removal for
-    # this family), so an unverified module is refused exactly as stock refuses
-    # it.
+    # 3087B9A4...). A different device or ROM needs its own certificate; the
+    # cert trust is additive for matching ROMs.
     - name: Verify the Nothing Phone 2a stock modules on 6.18
-      if: false  # TEMP experiment: cert trust disabled
+      if: inputs.version == 'android17-6.18'
       shell: bash
       working-directory: ${{ github.workspace }}
       run: |
@@ -230,13 +228,11 @@ runs:
         echo "stock-module-key: installed $dst ($(sha256sum "$dst" | cut -c1-16))"
 
     # Same stock-module trust as 6.18, but for the Redmi Note 14 Pro (obsidian)
-    # Android 17 ROM CP2A.260605.016 / OS4.0.2.0.XOFMIXM.  Its 6.12 stock
-    # modules are signed by this build-time key; without it the kernel's
-    # CONFIG_TRIM_UNUSED_KSYMS vendor gate refuses their imports with EACCES.
-    # Keep the protected lists for 6.12 so unverified modules are refused the
-    # way stock refuses them.
+    # Android 17 ROM CP2A.260605.016 / OS4.0.2.0.XOFMIXM. A different device or
+    # ROM needs its own certificate; the cert trust is additive for matching
+    # ROMs, while Remove Protected Exports handles every 6.12 ROM.
     - name: Verify the Redmi Note 14 Pro (obsidian) stock modules on 6.12
-      if: false  # TEMP experiment: cert trust disabled
+      if: inputs.version == 'android16-6.12'
       shell: bash
       working-directory: ${{ github.workspace }}
       run: |
